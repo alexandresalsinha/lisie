@@ -291,6 +291,7 @@
     <Compile Include="Controllers\api\RecipesApiController.cs" />
     <Compile Include="Controllers\api\UserDevicesController.cs" />
     <Compile Include="Controllers\FlashController.cs" />
+    <Compile Include="Controllers\RssSmartAIController.cs" />
     <Compile Include="Controllers\MarketingController.cs" />
     <Compile Include="Controllers\InstallController .cs" />
     <Compile Include="Controllers\ProductsTempController.cs" />
