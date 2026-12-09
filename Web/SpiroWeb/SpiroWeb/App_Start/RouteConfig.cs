@@ -10,9 +10,9 @@ namespace SpiroWeb
             routes.IgnoreRoute("{resource}.axd/{*pathInfo}");
 
             routes.MapRoute(
-                name: "Proxy",
-                url: "Proxy/{*path}",
-                defaults: new { controller = "Proxy", action = "Index" }
+                name: "ReceiptsApp",
+                url: "ReceiptsApp/{*path}",
+                defaults: new { controller = "ReceiptsApp", action = "Index" }
             );
 
             routes.MapRoute(

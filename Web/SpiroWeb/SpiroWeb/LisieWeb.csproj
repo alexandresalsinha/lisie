@@ -296,7 +296,7 @@
     <Compile Include="Controllers\InstallController .cs" />
     <Compile Include="Controllers\ProductsTempController.cs" />
     <Compile Include="Controllers\ProxyControllerBase.cs" />
-    <Compile Include="Controllers\ProxyController.cs" />
+    <Compile Include="Controllers\ReceiptsAppController.cs" />
     <Compile Include="Controllers\QuitSmokingProxyController.cs" />
     <Compile Include="Controllers\ProductsUpdatingController.cs" />
     <Compile Include="Controllers\BusinessesProductsController.cs" />
