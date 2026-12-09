@@ -21,7 +21,11 @@ namespace SpiroWeb.Controllers
     {
         private SpiroStockManagementEntities db = new SpiroStockManagementEntities();
 
-   
+        // GET: RssSmartAI
+        public ActionResult Index()
+        {
+            return View();
+        }
 
         // POST: Interactions/Edit/5
         // To protect from overposting attacks, please enable the specific properties you want to bind to, for 

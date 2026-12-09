@@ -821,6 +821,7 @@
     <Content Include="Views\BusinessesProducts\StocksReport.cshtml" />
     <Content Include="Views\BusinessesProducts\ChangedQuantityReport.cshtml" />
     <Content Include="Views\Products\FixWeightBarcodes.cshtml" />
+    <Content Include="Views\RssSmartAI\Index.cshtml" />
     <None Include="Views\Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
     </None>

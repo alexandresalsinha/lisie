@@ -1,0 +1,48 @@
+﻿@{
+    ViewBag.Title = "RSS Smart AI - Generate Summaries";
+}
+
+<h2>Generate Summaries</h2>
+
+@using (Html.BeginForm("GenerateSummaries", "RssSmartAI", FormMethod.Post, new { id = "generateForm" }))
+{
+    @Html.AntiForgeryToken()
+    <div class="form-group">
+        <label for="date">Date</label>
+        <input type="text" id="date" name="date" class="form-control" placeholder="dd-mm-yyyy" required />
+    </div>
+    <div class="form-group">
+        <label for="indices">Indices</label>
+        <input type="text" id="indices" name="indices" class="form-control" placeholder="e.g. 1,2,3" required />
+    </div>
+    <button type="submit" id="submitBtn" class="btn btn-primary">Generate</button>
+}
+
+<div id="status" style="margin-top:15px;"></div>
+<pre id="result" style="margin-top:10px; white-space:pre-wrap;"></pre>
+
+<script>
+    document.getElementById('generateForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var form = this;
+        var btn = document.getElementById('submitBtn');
+        var status = document.getElementById('status');
+        var result = document.getElementById('result');
+
+ btn.disabled = true;
+        status.textContent = 'Generating... this may take several minutes.';
+        result.textContent = '';
+
+        fetch(form.action, {
+     method: 'POST',
+     body: new URLSearchParams(new FormData(form))
+        })
+ .then(function (r) {
+     status.textContent = 'Status: ' + r.status + ' ' + r.statusText;
+     return r.text();
+        })
+        .then(function (text) { result.textContent = text; })
+        .catch(function (err) { status.textContent = 'Error: ' + err; })
+ .finally(function () { btn.disabled = false; });
+    });
+</script>
