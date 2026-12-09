@@ -3,18 +3,18 @@ using System.Web.SessionState;
 
 namespace SpiroWeb.Controllers
 {
-    // ReceiptsApp/{*path} -> http://localhost:7777/{path}
+    // QuitSmoking/{*path} -> http://localhost:7788/{path}
     [SessionState(SessionStateBehavior.Disabled)]
-    public class ReceiptsAppController : ProxyControllerBase
+    public class QuitSmokingController : ProxyControllerBase
     {
         protected override string TargetBaseUrl
         {
-            get { return "http://localhost:7777/"; }
+            get { return "http://localhost:7788/"; }
         }
 
         protected override string ProxyPrefix
         {
-            get { return "/ReceiptsApp/"; }
+            get { return "/QuitSmoking/"; }
         }
     }
 }

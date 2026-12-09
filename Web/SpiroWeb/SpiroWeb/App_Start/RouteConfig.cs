@@ -10,15 +10,15 @@ namespace SpiroWeb
             routes.IgnoreRoute("{resource}.axd/{*pathInfo}");
 
             routes.MapRoute(
-                name: "ReceiptsApp",
-                url: "ReceiptsApp/{*path}",
-                defaults: new { controller = "ReceiptsApp", action = "Index" }
+                name: "Receipts",
+                url: "Receipts/{*path}",
+                defaults: new { controller = "Receipts", action = "Index" }
             );
 
             routes.MapRoute(
-                name: "QuitSmokingProxy",
-                url: "QuitSmokingProxy/{*path}",
-                defaults: new { controller = "QuitSmokingProxy", action = "Index" }
+                name: "QuitSmoking",
+                url: "QuitSmoking/{*path}",
+                defaults: new { controller = "QuitSmoking", action = "Index" }
             );
 
             routes.MapRoute(
