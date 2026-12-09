@@ -16,6 +16,12 @@ namespace SpiroWeb
             );
 
             routes.MapRoute(
+                name: "QuitSmokingProxy",
+                url: "QuitSmokingProxy/{*path}",
+                defaults: new { controller = "QuitSmokingProxy", action = "Index" }
+            );
+
+            routes.MapRoute(
                 name: "Default",
                 url: "{controller}/{action}/{id}",
                 defaults: new { controller = "Home", action = "Index", id = UrlParameter.Optional }
