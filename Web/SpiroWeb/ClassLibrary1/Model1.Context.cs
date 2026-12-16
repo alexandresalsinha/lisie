@@ -77,6 +77,7 @@ namespace ClassLibrary1
         public virtual DbSet<ProductsReview> ProductsReview { get; set; }
         public virtual DbSet<ProductsUpdating> ProductsUpdating { get; set; }
         public virtual DbSet<ProductsWatchers> ProductsWatchers { get; set; }
+        public virtual DbSet<UserProductsWatchList> UserProductsWatchList { get; set; }
         public virtual DbSet<Recepies> Recepies { get; set; }
         public virtual DbSet<RecipeDirections> RecipeDirections { get; set; }
         public virtual DbSet<RecipeIngredients> RecipeIngredients { get; set; }
