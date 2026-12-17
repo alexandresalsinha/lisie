@@ -649,6 +649,15 @@
           <Property Name="ProductId" Type="int" Nullable="false" />
           <Property Name="CreateDate" Type="date" Nullable="false" />
         </EntityType>
+        <EntityType Name="UserProductsWatchList">
+          <Key>
+            <PropertyRef Name="Id" />
+          </Key>
+          <Property Name="Id" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+          <Property Name="UserId" Type="nvarchar" MaxLength="128" Nullable="false" />
+          <Property Name="ProductId" Type="int" Nullable="false" />
+          <Property Name="CreateDate" Type="datetime" Nullable="false" />
+        </EntityType>
         <EntityType Name="Recepies">
           <Key>
             <PropertyRef Name="Id" />
@@ -1271,6 +1280,7 @@
           <EntitySet Name="UserProductsListHistory" EntityType="Self.UserProductsListHistory" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="UserProductsQueue" EntityType="Self.UserProductsQueue" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="UserProductsShoppingList" EntityType="Self.UserProductsShoppingList" Schema="dbo" store:Type="Tables" />
+          <EntitySet Name="UserProductsWatchList" EntityType="Self.UserProductsWatchList" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="UserProductsStockList" EntityType="Self.UserProductsStockList" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="Users" EntityType="Self.Users" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="BusinessDevices" EntityType="Self.BusinessDevices" Schema="Spiro" store:Type="Tables" />
@@ -1491,6 +1501,7 @@
           <EntitySet Name="ProductsReview" EntityType="SpiroStockManagementModel.ProductsReview" />
           <EntitySet Name="ProductsUpdating" EntityType="SpiroStockManagementModel.ProductsUpdating" />
           <EntitySet Name="ProductsWatchers" EntityType="SpiroStockManagementModel.ProductsWatchers" />
+          <EntitySet Name="UserProductsWatchList" EntityType="SpiroStockManagementModel.UserProductsWatchList" />
           <EntitySet Name="Recepies" EntityType="SpiroStockManagementModel.Recepies" />
           <EntitySet Name="RecipeDirections" EntityType="SpiroStockManagementModel.RecipeDirections" />
           <EntitySet Name="RecipeIngredients" EntityType="SpiroStockManagementModel.RecipeIngredients" />
@@ -2299,6 +2310,15 @@
           <Property Name="CreateDate" Type="DateTime" Nullable="false" Precision="0" />
           <NavigationProperty Name="AspNetUsers" Relationship="SpiroStockManagementModel.FK_ProductsWatchers_AspNetUsers" FromRole="ProductsWatchers" ToRole="AspNetUsers" />
           <NavigationProperty Name="Products" Relationship="SpiroStockManagementModel.FK_ProductsWatchers_Products" FromRole="ProductsWatchers" ToRole="Products" />
+        </EntityType>
+        <EntityType Name="UserProductsWatchList">
+          <Key>
+            <PropertyRef Name="Id" />
+          </Key>
+          <Property Name="Id" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+          <Property Name="UserId" Type="String" Nullable="false" MaxLength="128" FixedLength="false" Unicode="true" />
+          <Property Name="ProductId" Type="Int32" Nullable="false" />
+          <Property Name="CreateDate" Type="DateTime" Nullable="false" Precision="3" />
         </EntityType>
         <EntityType Name="Recepies">
           <Key>
@@ -3528,6 +3548,16 @@
           <EntitySetMapping Name="ProductsWatchers">
             <EntityTypeMapping TypeName="SpiroStockManagementModel.ProductsWatchers">
               <MappingFragment StoreEntitySet="ProductsWatchers">
+                <ScalarProperty Name="CreateDate" ColumnName="CreateDate" />
+                <ScalarProperty Name="ProductId" ColumnName="ProductId" />
+                <ScalarProperty Name="UserId" ColumnName="UserId" />
+                <ScalarProperty Name="Id" ColumnName="Id" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="UserProductsWatchList">
+            <EntityTypeMapping TypeName="SpiroStockManagementModel.UserProductsWatchList">
+              <MappingFragment StoreEntitySet="UserProductsWatchList">
                 <ScalarProperty Name="CreateDate" ColumnName="CreateDate" />
                 <ScalarProperty Name="ProductId" ColumnName="ProductId" />
                 <ScalarProperty Name="UserId" ColumnName="UserId" />

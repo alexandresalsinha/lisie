@@ -262,6 +262,9 @@
     <Compile Include="UserProductsShoppingList.cs">
       <DependentUpon>Model1.tt</DependentUpon>
     </Compile>
+    <Compile Include="UserProductsWatchList.cs">
+      <DependentUpon>Model1.tt</DependentUpon>
+    </Compile>
     <Compile Include="UserProductsSimple.cs">
       <DependentUpon>Model1.tt</DependentUpon>
     </Compile>

@@ -280,6 +280,7 @@
     <Compile Include="Controllers\api\StoreProductsController.cs" />
     <Compile Include="Controllers\api\ProductsController.cs" />
     <Compile Include="Controllers\api\ProductsWatchersController.cs" />
+    <Compile Include="Controllers\api\UserProductsWatchListController.cs" />
     <Compile Include="Controllers\api\OnlineController.cs" />
     <Compile Include="Controllers\api\ProductsGhostController.cs" />
     <Compile Include="Controllers\api\ProductsMatcherController.cs" />
@@ -374,6 +375,7 @@
     <Compile Include="Managers\UserDevicesManager.cs" />
     <Compile Include="Managers\UsersManager.cs" />
     <Compile Include="Managers\ProductsWatchersManager .cs" />
+    <Compile Include="Managers\UserProductsWatchListManager.cs" />
     <Compile Include="Managers\ProductsMatcherManager.cs" />
     <Compile Include="Managers\LisieHomeManager.cs" />
     <Compile Include="Managers\StoresManager.cs" />
