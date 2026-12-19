@@ -1,0 +1,279 @@
+@model SpiroWeb.Models.ConsumptionDashboardViewModel
+@using PagedList.Mvc;
+@{
+    ViewBag.Title = "Consumption Dashboard";
+}
+
+<style>
+    .consumption-dashboard .stat-tiles {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 20px -8px 10px -8px;
+    }
+
+    .consumption-dashboard .stat-tile {
+        flex: 1 1 150px;
+        margin: 8px;
+        padding: 14px 16px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+    }
+
+    .consumption-dashboard .stat-tile .stat-value {
+        font-size: 1.9em;
+        color: #0b0b0b;
+        line-height: 1.2;
+    }
+
+    .consumption-dashboard .stat-tile .stat-label {
+        color: #52514e;
+        font-size: 0.95em;
+        margin-top: 2px;
+    }
+
+    .consumption-dashboard .insights {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-dashboard .insights h4 {
+        margin-top: 0;
+    }
+
+    .consumption-dashboard .insights li {
+        margin-bottom: 4px;
+        color: #0b0b0b;
+    }
+
+    .consumption-dashboard .chart-box {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-dashboard .chart-box h4 {
+        margin: 5px 5px 0 5px;
+        color: #0b0b0b;
+    }
+
+    .consumption-dashboard .chart {
+        width: 100%;
+        height: 320px;
+    }
+</style>
+
+<div class="consumption-dashboard">
+
+    <h2>Consumption Dashboard</h2>
+    <p style="color:#52514e">
+        User: <a href="@Url.Action("Details", "Users", new { id = Model.UserId })">@Model.UserId</a>
+        @if (Model.FirstConsumedDate.HasValue)
+        {
+            <span> &middot; consumption history from @Model.FirstConsumedDate.Value.ToString("dd-MM-yyyy") to @Model.LastConsumedDate.Value.ToString("dd-MM-yyyy")</span>
+        }
+    </p>
+
+    @if (Model.TotalEvents == 0)
+    {
+        <div class="alert alert-info">No consumption history found for this user.</div>
+    }
+    else
+    {
+        <div class="stat-tiles">
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalQuantity.ToString("0.#")</div>
+                <div class="stat-label">Units consumed</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalEvents</div>
+                <div class="stat-label">Consumption events</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.DistinctProducts</div>
+                <div class="stat-label">Distinct products</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgItemsPerWeek.HasValue ? Model.AvgItemsPerWeek.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg units / week</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.BusiestDayOfWeek</div>
+                <div class="stat-label">Busiest day</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.EstimatedTotalSpend.HasValue ? Model.EstimatedTotalSpend.Value.ToString("0.00") + "€" : "-")</div>
+                <div class="stat-label">Est. total spend</div>
+            </div>
+        </div>
+
+        if (Model.Insights.Count > 0)
+        {
+            <div class="insights">
+                <h4><span class="glyphicon glyphicon-stats"></span> Insights</h4>
+                <ul>
+                    @foreach (var insight in Model.Insights)
+                    {
+                        <li>@insight</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="chart-box">
+            <h4>Units consumed per month</h4>
+            <div class="chart" id="chartMonthly"></div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-box">
+                    <h4>Consumption by day of week</h4>
+                    <div class="chart" id="chartDayOfWeek"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-box">
+                    <h4>Top 10 most consumed products</h4>
+                    <div class="chart" id="chartTopProducts"></div>
+                </div>
+            </div>
+        </div>
+
+        <h3>Most consumed products</h3>
+        <table class="table">
+            <tr>
+                <th></th>
+                <th style="text-align: center;">Product</th>
+                <th style="text-align: center;">Brand</th>
+                <th style="text-align: center;">Category</th>
+                <th style="text-align: center;">Total consumed</th>
+                <th style="text-align: center;">Times consumed</th>
+                <th style="text-align: center;">First consumed</th>
+                <th style="text-align: center;">Last consumed</th>
+                <th style="text-align: center;">Current price</th>
+                <th style="text-align: center;">Est. spend</th>
+            </tr>
+            @foreach (var item in Model.MostConsumedProducts)
+            {
+                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null) });
+                <tr style="cursor:pointer" onclick="window.location='@detailsUrl'">
+                    <td style="text-align: center; vertical-align: middle;">
+                        @if (item.ProductId != null)
+                        {
+                            <img style="width:70px" src="~/Handlers/GetProductImage.ashx?productId=@item.ProductId" />
+                        }
+                    </td>
+                    <td style="text-align: center; vertical-align: middle;">
+                        <a href="@detailsUrl">@item.ProductName</a>
+                    </td>
+                    <td style="text-align: center; vertical-align: middle;">@item.Brand</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.Category</td>
+                    <td style="text-align: center; vertical-align: middle;"><strong>@item.TotalQuantity.ToString("0.#")</strong></td>
+                    <td style="text-align: center; vertical-align: middle;">@item.TimesConsumed</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.FirstConsumedDate.ToString("dd-MM-yyyy")</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.LastConsumedDate.ToString("dd-MM-yyyy")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.CurrentPrice.HasValue ? item.CurrentPrice.Value.ToString("0.00") + "€" : "-")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.EstimatedSpend.HasValue ? item.EstimatedSpend.Value.ToString("0.00") + "€" : "-")</td>
+                </tr>
+            }
+        </table>
+
+        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page }))
+    }
+</div>
+
+@if (Model.TotalEvents > 0)
+{
+    <script src="~/Scripts/core.js"></script>
+    <script src="~/Scripts/charts.js"></script>
+    <script>
+        var monthlyData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionPerMonth));
+        var dayOfWeekData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionByDayOfWeek));
+        var topProductsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.TopProductsChart));
+
+        var SERIES_COLOR = "#2a78d6"; // same measure (units consumed) on every chart → one hue
+        var INK_MUTED = "#898781";
+        var GRID_COLOR = "#e1e0d9";
+
+        function styleAxes(chart) {
+            chart.xAxes.each(function (axis) { styleAxis(axis); });
+            chart.yAxes.each(function (axis) { styleAxis(axis); });
+        }
+        function styleAxis(axis) {
+            axis.renderer.labels.template.fill = am4core.color(INK_MUTED);
+            axis.renderer.grid.template.stroke = am4core.color(GRID_COLOR);
+            axis.renderer.grid.template.strokeOpacity = 1;
+        }
+
+        // Units consumed per month
+        var chartMonthly = am4core.create("chartMonthly", am4charts.XYChart);
+        chartMonthly.data = monthlyData.map(function (p) { return { date: new Date(p.Date), value: p.Value }; });
+        var mDateAxis = chartMonthly.xAxes.push(new am4charts.DateAxis());
+        mDateAxis.baseInterval = { timeUnit: "month", count: 1 };
+        var mValueAxis = chartMonthly.yAxes.push(new am4charts.ValueAxis());
+        mValueAxis.min = 0;
+        var mSeries = chartMonthly.series.push(new am4charts.ColumnSeries());
+        mSeries.dataFields.dateX = "date";
+        mSeries.dataFields.valueY = "value";
+        mSeries.columns.template.fill = am4core.color(SERIES_COLOR);
+        mSeries.columns.template.strokeOpacity = 0;
+        mSeries.columns.template.column.cornerRadiusTopLeft = 4;
+        mSeries.columns.template.column.cornerRadiusTopRight = 4;
+        mSeries.tooltipText = "{dateX.formatDate('MMM yyyy')}: [bold]{valueY}[/] units";
+        chartMonthly.cursor = new am4charts.XYCursor();
+        chartMonthly.cursor.lineY.disabled = true;
+        styleAxes(chartMonthly);
+
+        // Consumption by day of week
+        var chartDow = am4core.create("chartDayOfWeek", am4charts.XYChart);
+        chartDow.data = dayOfWeekData.map(function (p) { return { label: p.Label, value: p.Value }; });
+        var dCatAxis = chartDow.xAxes.push(new am4charts.CategoryAxis());
+        dCatAxis.dataFields.category = "label";
+        dCatAxis.renderer.minGridDistance = 20;
+        dCatAxis.renderer.grid.template.disabled = true;
+        var dValueAxis = chartDow.yAxes.push(new am4charts.ValueAxis());
+        dValueAxis.min = 0;
+        var dSeries = chartDow.series.push(new am4charts.ColumnSeries());
+        dSeries.dataFields.categoryX = "label";
+        dSeries.dataFields.valueY = "value";
+        dSeries.columns.template.fill = am4core.color(SERIES_COLOR);
+        dSeries.columns.template.strokeOpacity = 0;
+        dSeries.columns.template.column.cornerRadiusTopLeft = 4;
+        dSeries.columns.template.column.cornerRadiusTopRight = 4;
+        dSeries.tooltipText = "{categoryX}: [bold]{valueY}[/] units";
+        chartDow.cursor = new am4charts.XYCursor();
+        chartDow.cursor.lineX.disabled = true;
+        chartDow.cursor.lineY.disabled = true;
+        styleAxes(chartDow);
+
+        // Top products (horizontal bars, most consumed on top)
+        var chartTop = am4core.create("chartTopProducts", am4charts.XYChart);
+        chartTop.data = topProductsData.map(function (p) { return { label: p.Label, value: p.Value }; }).reverse();
+        var tCatAxis = chartTop.yAxes.push(new am4charts.CategoryAxis());
+        tCatAxis.dataFields.category = "label";
+        tCatAxis.renderer.minGridDistance = 10;
+        tCatAxis.renderer.grid.template.disabled = true;
+        tCatAxis.renderer.labels.template.truncate = true;
+        tCatAxis.renderer.labels.template.maxWidth = 160;
+        var tValueAxis = chartTop.xAxes.push(new am4charts.ValueAxis());
+        tValueAxis.min = 0;
+        var tSeries = chartTop.series.push(new am4charts.ColumnSeries());
+        tSeries.dataFields.categoryY = "label";
+        tSeries.dataFields.valueX = "value";
+        tSeries.columns.template.fill = am4core.color(SERIES_COLOR);
+        tSeries.columns.template.strokeOpacity = 0;
+        tSeries.columns.template.column.cornerRadiusTopRight = 4;
+        tSeries.columns.template.column.cornerRadiusBottomRight = 4;
+        tSeries.tooltipText = "{categoryY}: [bold]{valueX}[/] units";
+        chartTop.cursor = new am4charts.XYCursor();
+        chartTop.cursor.lineX.disabled = true;
+        chartTop.cursor.lineY.disabled = true;
+        styleAxes(chartTop);
+    </script>
+}

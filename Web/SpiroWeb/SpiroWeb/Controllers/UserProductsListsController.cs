@@ -1,8 +1,9 @@
 ﻿using ClassLibrary1;
 using Microsoft.AspNet.Identity;
 using PagedList;
+using SpiroWeb.Models;
 using System;
-//using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
 using System.Net;
@@ -173,6 +174,317 @@ namespace SpiroWeb.Controllers
                 db.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        // GET: UserProductsLists/ConsumptionDashboard?userId=xxx&page=1
+        [Authorize]
+        public ActionResult ConsumptionDashboard(string userId, int page = 1, int pageSize = 20)
+        {
+            if (string.IsNullOrEmpty(userId))
+            {
+                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "userId is required");
+            }
+
+            var history = db.UserProductsListHistory.Include("Products")
+                .Where(c => c.UserId == userId && c.ListName == "consumed")
+                .OrderBy(c => c.InsertDate)
+                .ToList();
+
+            var model = new ConsumptionDashboardViewModel
+            {
+                UserId = userId,
+                Insights = new List<string>(),
+                ConsumptionPerMonth = new List<ConsumptionDateChartPoint>(),
+                ConsumptionByDayOfWeek = new List<ConsumptionChartPoint>(),
+                TopProductsChart = new List<ConsumptionChartPoint>(),
+                MostConsumedProducts = new List<ConsumedProductSummary>().ToPagedList(1, pageSize)
+            };
+
+            if (history.Count == 0)
+            {
+                return View(model);
+            }
+
+            // Grouped per product (free-text entries without a ProductId are grouped by name)
+            var grouped = history
+                .GroupBy(c => c.ProductId.HasValue ? "id:" + c.ProductId.Value : "name:" + (c.ProductName ?? string.Empty).ToLower())
+                .Select(g =>
+                {
+                    var first = g.First();
+                    var product = first.Products;
+                    double totalQty = g.Sum(c => (double)(c.Quantity ?? 1));
+                    return new ConsumedProductSummary
+                    {
+                        ProductId = first.ProductId,
+                        ProductName = product != null ? product.Name : first.ProductName,
+                        Brand = product != null ? product.Brand : null,
+                        Category = product != null ? product.CategoryString : null,
+                        TotalQuantity = totalQty,
+                        TimesConsumed = g.Count(),
+                        FirstConsumedDate = g.Min(c => c.InsertDate),
+                        LastConsumedDate = g.Max(c => c.InsertDate),
+                        CurrentPrice = product != null ? product.Price : null,
+                        EstimatedSpend = (product != null && product.Price.HasValue) ? (double?)Math.Round(product.Price.Value * totalQty, 2) : null
+                    };
+                })
+                .OrderByDescending(p => p.TotalQuantity)
+                .ThenByDescending(p => p.TimesConsumed)
+                .ToList();
+
+            // Metrics
+            model.TotalEvents = history.Count;
+            model.TotalQuantity = history.Sum(c => (double)(c.Quantity ?? 1));
+            model.DistinctProducts = grouped.Count;
+            model.FirstConsumedDate = history.First().InsertDate;
+            model.LastConsumedDate = history.Last().InsertDate;
+            model.EstimatedTotalSpend = grouped.Any(p => p.EstimatedSpend.HasValue) ? (double?)Math.Round(grouped.Where(p => p.EstimatedSpend.HasValue).Sum(p => p.EstimatedSpend.Value), 2) : null;
+
+            double _spanDays = (model.LastConsumedDate.Value - model.FirstConsumedDate.Value).TotalDays;
+            if (_spanDays >= 1)
+            {
+                model.AvgItemsPerWeek = Math.Round(model.TotalQuantity / (_spanDays / 7.0), 1);
+            }
+
+            var _byDayOfWeek = history.GroupBy(c => c.InsertDate.DayOfWeek).OrderByDescending(g => g.Count()).ToList();
+            model.BusiestDayOfWeek = _byDayOfWeek.First().Key.ToString();
+
+            var _byCategory = grouped.Where(p => !string.IsNullOrEmpty(p.Category))
+                .GroupBy(p => p.Category)
+                .OrderByDescending(g => g.Sum(p => p.TotalQuantity))
+                .FirstOrDefault();
+            model.TopCategory = _byCategory != null ? _byCategory.Key : null;
+
+            // Chart: consumption per month
+            model.ConsumptionPerMonth = history
+                .GroupBy(c => new DateTime(c.InsertDate.Year, c.InsertDate.Month, 1))
+                .OrderBy(g => g.Key)
+                .Select(g => new ConsumptionDateChartPoint
+                {
+                    Date = g.Key.ToString("yyyy-MM-dd"),
+                    Value = g.Sum(c => (double)(c.Quantity ?? 1))
+                }).ToList();
+
+            // Chart: consumption by day of week (Sunday..Saturday order)
+            model.ConsumptionByDayOfWeek = Enum.GetValues(typeof(DayOfWeek)).Cast<DayOfWeek>()
+                .Select(d => new ConsumptionChartPoint
+                {
+                    Label = d.ToString(),
+                    Value = history.Where(c => c.InsertDate.DayOfWeek == d).Sum(c => (double)(c.Quantity ?? 1))
+                }).ToList();
+
+            // Chart: top 10 most consumed products
+            model.TopProductsChart = grouped.Take(10)
+                .Select(p => new ConsumptionChartPoint { Label = p.ProductName ?? "(unknown)", Value = p.TotalQuantity })
+                .ToList();
+
+            // Insights
+            var _top = grouped.First();
+            model.Insights.Add(string.Format("Top product: {0} — {1:0.#} units consumed ({2:0.#}% of everything).",
+                _top.ProductName, _top.TotalQuantity, model.TotalQuantity > 0 ? _top.TotalQuantity * 100.0 / model.TotalQuantity : 0));
+            model.Insights.Add(string.Format("Most consumption happens on {0} ({1} registered consumptions).", model.BusiestDayOfWeek, _byDayOfWeek.First().Count()));
+            if (model.AvgItemsPerWeek.HasValue)
+            {
+                model.Insights.Add(string.Format("Average consumption pace: {0:0.#} units per week since {1:dd-MM-yyyy}.", model.AvgItemsPerWeek, model.FirstConsumedDate));
+            }
+            if (!string.IsNullOrEmpty(model.TopCategory))
+            {
+                model.Insights.Add(string.Format("Most consumed category: {0}.", model.TopCategory));
+            }
+            if (model.ConsumptionPerMonth.Count >= 2)
+            {
+                var _lastMonth = model.ConsumptionPerMonth[model.ConsumptionPerMonth.Count - 1];
+                var _prevMonth = model.ConsumptionPerMonth[model.ConsumptionPerMonth.Count - 2];
+                if (_prevMonth.Value > 0)
+                {
+                    double _delta = (_lastMonth.Value - _prevMonth.Value) * 100.0 / _prevMonth.Value;
+                    model.Insights.Add(string.Format("Consumption is {0} {1:0.#}% compared to the previous month.", _delta >= 0 ? "up" : "down", Math.Abs(_delta)));
+                }
+            }
+            if (model.EstimatedTotalSpend.HasValue)
+            {
+                model.Insights.Add(string.Format("Estimated total spend at current prices: {0:0.00}€.", model.EstimatedTotalSpend));
+            }
+
+            model.MostConsumedProducts = grouped.ToPagedList(page, pageSize);
+
+            return View(model);
+        }
+
+        // GET: UserProductsLists/ConsumptionDetails?userId=xxx&productId=1 (or &productName=xxx for free-text entries)
+        [Authorize]
+        public ActionResult ConsumptionDetails(string userId, int? productId, string productName = null)
+        {
+            if (string.IsNullOrEmpty(userId) || (productId == null && string.IsNullOrEmpty(productName)))
+            {
+                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "userId and productId (or productName) are required");
+            }
+
+            var events = db.UserProductsListHistory.Include("Products")
+                .Where(c => c.UserId == userId && c.ListName == "consumed" &&
+                    (productId != null ? c.ProductId == productId : (c.ProductId == null && c.ProductName == productName)))
+                .OrderBy(c => c.InsertDate)
+                .ToList();
+
+            if (events.Count == 0)
+            {
+                return HttpNotFound();
+            }
+
+            var product = events.Select(c => c.Products).FirstOrDefault(p => p != null);
+
+            var model = new ProductConsumptionDetailViewModel
+            {
+                UserId = userId,
+                ProductId = productId,
+                ProductName = product != null ? product.Name : (events.First().ProductName ?? productName),
+                Brand = product != null ? product.Brand : null,
+                Category = product != null ? product.CategoryString : null,
+                Weight = product != null ? product.Weight : null,
+                Barcode = product != null ? product.Barcode : null,
+                ProductCreatedDate = product != null ? product.InsertDate : null,
+                CurrentPrice = product != null ? product.Price : null,
+                Insights = new List<string>(),
+                ConsumptionEvents = new List<ConsumptionDateChartPoint>(),
+                IntervalSeries = new List<ConsumptionDateChartPoint>(),
+                PriceHistory = new List<ProductPricePoint>(),
+                StorePrices = new List<StoreCurrentPrice>()
+            };
+
+            // Consumption behaviour
+            model.TimesConsumed = events.Count;
+            model.TotalQuantity = events.Sum(c => (double)(c.Quantity ?? 1));
+            model.AvgQuantityPerEvent = Math.Round(model.TotalQuantity / events.Count, 2);
+            model.FirstConsumedDate = events.First().InsertDate;
+            model.LastConsumedDate = events.Last().InsertDate;
+            model.BusiestDayOfWeek = events.GroupBy(c => c.InsertDate.DayOfWeek).OrderByDescending(g => g.Count()).First().Key.ToString();
+
+            model.ConsumptionEvents = events.Select(c => new ConsumptionDateChartPoint
+            {
+                Date = c.InsertDate.ToString("yyyy-MM-dd HH:mm:ss"),
+                Value = (double)(c.Quantity ?? 1)
+            }).ToList();
+
+            // Consumption speed: gaps between consecutive consumptions
+            var _gaps = new List<double>();
+            for (int i = 1; i < events.Count; i++)
+            {
+                double _gapDays = (events[i].InsertDate - events[i - 1].InsertDate).TotalDays;
+                _gaps.Add(_gapDays);
+                model.IntervalSeries.Add(new ConsumptionDateChartPoint
+                {
+                    Date = events[i].InsertDate.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Value = Math.Round(_gapDays, 2)
+                });
+            }
+
+            if (_gaps.Count > 0)
+            {
+                model.AvgDaysBetweenConsumptions = Math.Round(_gaps.Average(), 1);
+                var _sortedGaps = _gaps.OrderBy(g => g).ToList();
+                model.MedianDaysBetweenConsumptions = Math.Round(_sortedGaps[_sortedGaps.Count / 2], 1);
+                model.FastestGapDays = Math.Round(_sortedGaps.First(), 1);
+                model.SlowestGapDays = Math.Round(_sortedGaps.Last(), 1);
+
+                var _recentGaps = _gaps.Skip(Math.Max(0, _gaps.Count - 5)).ToList();
+                model.RecentAvgDaysBetween = Math.Round(_recentGaps.Average(), 1);
+
+                if (_gaps.Count >= 3)
+                {
+                    if (model.RecentAvgDaysBetween < model.AvgDaysBetweenConsumptions * 0.8)
+                    {
+                        model.SpeedTrend = "Speeding up";
+                    }
+                    else if (model.RecentAvgDaysBetween > model.AvgDaysBetweenConsumptions * 1.2)
+                    {
+                        model.SpeedTrend = "Slowing down";
+                    }
+                    else
+                    {
+                        model.SpeedTrend = "Stable";
+                    }
+                }
+
+                double _spanDays = (model.LastConsumedDate.Value - model.FirstConsumedDate.Value).TotalDays;
+                if (_spanDays >= 1)
+                {
+                    model.UnitsPerWeek = Math.Round(model.TotalQuantity / (_spanDays / 7.0), 2);
+                }
+
+                double _paceDays = model.RecentAvgDaysBetween ?? model.AvgDaysBetweenConsumptions.Value;
+                model.NextExpectedConsumption = model.LastConsumedDate.Value.AddDays(_paceDays);
+            }
+
+            // Price fluctuations
+            if (productId.HasValue)
+            {
+                var _stores = db.Stores.ToList();
+
+                var _priceUpdates = db.ProductPricesUpdates.Where(p => p.ProductId == productId.Value).OrderBy(p => p.CreateDate).ToList();
+                model.PriceUpdatesCount = _priceUpdates.Count;
+                model.PriceHistory = _priceUpdates.Select(p => new ProductPricePoint
+                {
+                    Date = p.CreateDate.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Price = p.NewPrice,
+                    Store = p.StoreId.HasValue ? (_stores.Where(s => s.Id == p.StoreId.Value).Select(s => s.Name).FirstOrDefault() ?? ("Store " + p.StoreId.Value)) : "Unknown store"
+                }).ToList();
+
+                var _allPrices = _priceUpdates.Select(p => p.NewPrice).Concat(_priceUpdates.Select(p => p.OldPrice)).ToList();
+                if (product != null && product.Price.HasValue)
+                {
+                    _allPrices.Add(product.Price.Value);
+                }
+                if (_allPrices.Count > 0)
+                {
+                    model.MinPrice = Math.Round(_allPrices.Min(), 2);
+                    model.MaxPrice = Math.Round(_allPrices.Max(), 2);
+                    model.AvgPrice = Math.Round(_allPrices.Average(), 2);
+                }
+
+                model.StorePrices = db.StoreProducts.Where(sp => sp.ProductId == productId.Value && sp.Price != null)
+                    .ToList()
+                    .Select(sp => new StoreCurrentPrice
+                    {
+                        Store = _stores.Where(s => s.Id == sp.StoreId).Select(s => s.Name).FirstOrDefault() ?? ("Store " + sp.StoreId),
+                        Price = sp.Price,
+                        UpdateDate = sp.LastSuccessfulUpdateDate ?? sp.UpdateDate
+                    })
+                    .OrderBy(sp => sp.Price)
+                    .ToList();
+            }
+
+            // Insights
+            if (model.AvgDaysBetweenConsumptions.HasValue)
+            {
+                model.Insights.Add(string.Format("You consume {0} on average every {1:0.#} days (median {2:0.#} days).",
+                    model.ProductName, model.AvgDaysBetweenConsumptions, model.MedianDaysBetweenConsumptions));
+                model.Insights.Add(string.Format("Fastest repeat consumption: {0:0.#} days; longest pause: {1:0.#} days.", model.FastestGapDays, model.SlowestGapDays));
+            }
+            if (!string.IsNullOrEmpty(model.SpeedTrend) && model.SpeedTrend != "Stable")
+            {
+                model.Insights.Add(string.Format("{0}: the last consumptions happened every {1:0.#} days vs the overall average of {2:0.#} days.",
+                    model.SpeedTrend, model.RecentAvgDaysBetween, model.AvgDaysBetweenConsumptions));
+            }
+            if (model.NextExpectedConsumption.HasValue)
+            {
+                model.Insights.Add(string.Format("At the current pace the next consumption is expected around {0:dd-MM-yyyy}.", model.NextExpectedConsumption));
+            }
+            model.Insights.Add(string.Format("Consumed mostly on {0}, with an average of {1:0.##} units per consumption.", model.BusiestDayOfWeek, model.AvgQuantityPerEvent));
+            if (model.MinPrice.HasValue && model.MaxPrice.HasValue && model.MinPrice.Value > 0 && model.MaxPrice > model.MinPrice)
+            {
+                model.Insights.Add(string.Format("Price fluctuated between {0:0.00}€ and {1:0.00}€ ({2:0.#}% swing) across {3} price updates.",
+                    model.MinPrice, model.MaxPrice, (model.MaxPrice - model.MinPrice) * 100.0 / model.MinPrice, model.PriceUpdatesCount));
+            }
+            if (model.CurrentPrice.HasValue && model.AvgPrice.HasValue && model.AvgPrice.Value > 0)
+            {
+                double _vsAvg = (model.CurrentPrice.Value - model.AvgPrice.Value) * 100.0 / model.AvgPrice.Value;
+                if (Math.Abs(_vsAvg) >= 1)
+                {
+                    model.Insights.Add(string.Format("Current price ({0:0.00}€) is {1:0.#}% {2} the average observed price ({3:0.00}€).",
+                        model.CurrentPrice, Math.Abs(_vsAvg), _vsAvg >= 0 ? "above" : "below", model.AvgPrice));
+                }
+            }
+
+            return View(model);
         }
 
         [Authorize]

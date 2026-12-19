@@ -1,0 +1,116 @@
+using PagedList;
+using System;
+using System.Collections.Generic;
+
+namespace SpiroWeb.Models
+{
+    public class ConsumptionChartPoint
+    {
+        public string Label { get; set; }
+        public double Value { get; set; }
+    }
+
+    public class ConsumptionDateChartPoint
+    {
+        public string Date { get; set; }
+        public double Value { get; set; }
+    }
+
+    public class ConsumedProductSummary
+    {
+        public int? ProductId { get; set; }
+        public string ProductName { get; set; }
+        public string Brand { get; set; }
+        public string Category { get; set; }
+        public double TotalQuantity { get; set; }
+        public int TimesConsumed { get; set; }
+        public DateTime FirstConsumedDate { get; set; }
+        public DateTime LastConsumedDate { get; set; }
+        public double? CurrentPrice { get; set; }
+        public double? EstimatedSpend { get; set; }
+    }
+
+    public class ConsumptionDashboardViewModel
+    {
+        public string UserId { get; set; }
+
+        // Metrics
+        public int TotalEvents { get; set; }
+        public double TotalQuantity { get; set; }
+        public int DistinctProducts { get; set; }
+        public DateTime? FirstConsumedDate { get; set; }
+        public DateTime? LastConsumedDate { get; set; }
+        public double? AvgItemsPerWeek { get; set; }
+        public string BusiestDayOfWeek { get; set; }
+        public string TopCategory { get; set; }
+        public double? EstimatedTotalSpend { get; set; }
+
+        public List<string> Insights { get; set; }
+
+        // Chart data
+        public List<ConsumptionDateChartPoint> ConsumptionPerMonth { get; set; }
+        public List<ConsumptionChartPoint> ConsumptionByDayOfWeek { get; set; }
+        public List<ConsumptionChartPoint> TopProductsChart { get; set; }
+
+        public IPagedList<ConsumedProductSummary> MostConsumedProducts { get; set; }
+    }
+
+    public class ProductPricePoint
+    {
+        public string Date { get; set; }
+        public double Price { get; set; }
+        public string Store { get; set; }
+    }
+
+    public class StoreCurrentPrice
+    {
+        public string Store { get; set; }
+        public double? Price { get; set; }
+        public DateTime? UpdateDate { get; set; }
+    }
+
+    public class ProductConsumptionDetailViewModel
+    {
+        public string UserId { get; set; }
+        public int? ProductId { get; set; }
+        public string ProductName { get; set; }
+        public string Brand { get; set; }
+        public string Category { get; set; }
+        public string Weight { get; set; }
+        public string Barcode { get; set; }
+        public DateTime? ProductCreatedDate { get; set; }
+
+        // Consumption behaviour
+        public int TimesConsumed { get; set; }
+        public double TotalQuantity { get; set; }
+        public double AvgQuantityPerEvent { get; set; }
+        public DateTime? FirstConsumedDate { get; set; }
+        public DateTime? LastConsumedDate { get; set; }
+        public string BusiestDayOfWeek { get; set; }
+
+        // Consumption speed
+        public double? AvgDaysBetweenConsumptions { get; set; }
+        public double? MedianDaysBetweenConsumptions { get; set; }
+        public double? FastestGapDays { get; set; }
+        public double? SlowestGapDays { get; set; }
+        public double? RecentAvgDaysBetween { get; set; }
+        public string SpeedTrend { get; set; }
+        public double? UnitsPerWeek { get; set; }
+        public DateTime? NextExpectedConsumption { get; set; }
+
+        // Price fluctuations
+        public double? CurrentPrice { get; set; }
+        public double? MinPrice { get; set; }
+        public double? MaxPrice { get; set; }
+        public double? AvgPrice { get; set; }
+        public int PriceUpdatesCount { get; set; }
+
+        public List<string> Insights { get; set; }
+
+        // Chart data
+        public List<ConsumptionDateChartPoint> ConsumptionEvents { get; set; }
+        public List<ConsumptionDateChartPoint> IntervalSeries { get; set; }
+        public List<ProductPricePoint> PriceHistory { get; set; }
+        public List<StoreCurrentPrice> StorePrices { get; set; }
+    }
+}

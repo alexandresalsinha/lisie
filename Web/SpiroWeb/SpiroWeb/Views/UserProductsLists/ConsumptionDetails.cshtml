@@ -1,0 +1,322 @@
+@model SpiroWeb.Models.ProductConsumptionDetailViewModel
+@{
+    ViewBag.Title = "Consumption Details - " + Model.ProductName;
+}
+
+<style>
+    .consumption-details .stat-tiles {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 20px -8px 10px -8px;
+    }
+
+    .consumption-details .stat-tile {
+        flex: 1 1 150px;
+        margin: 8px;
+        padding: 14px 16px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+    }
+
+    .consumption-details .stat-tile .stat-value {
+        font-size: 1.7em;
+        color: #0b0b0b;
+        line-height: 1.2;
+    }
+
+    .consumption-details .stat-tile .stat-label {
+        color: #52514e;
+        font-size: 0.95em;
+        margin-top: 2px;
+    }
+
+    .consumption-details .insights {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-details .insights h4 {
+        margin-top: 0;
+    }
+
+    .consumption-details .insights li {
+        margin-bottom: 4px;
+        color: #0b0b0b;
+    }
+
+    .consumption-details .chart-box {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-details .chart-box h4 {
+        margin: 5px 5px 0 5px;
+        color: #0b0b0b;
+    }
+
+    .consumption-details .chart {
+        width: 100%;
+        height: 320px;
+    }
+
+    .consumption-details .product-header {
+        display: flex;
+        align-items: center;
+        margin-top: 10px;
+    }
+
+    .consumption-details .product-header img {
+        width: 110px;
+        margin-right: 20px;
+    }
+
+    .consumption-details .product-header .meta {
+        color: #52514e;
+    }
+</style>
+
+<div class="consumption-details">
+
+    <p>
+        <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId })">
+            <span class="glyphicon glyphicon-chevron-left"></span> Back to consumption dashboard
+        </a>
+    </p>
+
+    <div class="product-header">
+        @if (Model.ProductId != null)
+        {
+            <a href="@Url.Action("Details", "Products", new { id = Model.ProductId })"><img src="~/Handlers/GetProductImage.ashx?productId=@Model.ProductId" /></a>
+        }
+        <div>
+            <h2 style="margin-top:0">@Model.ProductName</h2>
+            <div class="meta">
+                @if (!string.IsNullOrEmpty(Model.Brand))
+                {
+                    <span>@Model.Brand &middot; </span>
+                }
+                @if (!string.IsNullOrEmpty(Model.Category))
+                {
+                    <span>@Model.Category &middot; </span>
+                }
+                @if (!string.IsNullOrEmpty(Model.Weight))
+                {
+                    <span>@Model.Weight &middot; </span>
+                }
+                @if (!string.IsNullOrEmpty(Model.Barcode))
+                {
+                    <span>Barcode: @Model.Barcode</span>
+                }
+            </div>
+            <div class="meta">
+                @if (Model.ProductCreatedDate.HasValue)
+                {
+                    <span>Product created at: <strong>@Model.ProductCreatedDate.Value.ToString("dd-MM-yyyy HH:mm")</strong> &middot; </span>
+                }
+                <span>First consumed: <strong>@Model.FirstConsumedDate.Value.ToString("dd-MM-yyyy")</strong> &middot; Last consumed: <strong>@Model.LastConsumedDate.Value.ToString("dd-MM-yyyy")</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="stat-tiles">
+        <div class="stat-tile">
+            <div class="stat-value">@Model.TotalQuantity.ToString("0.#")</div>
+            <div class="stat-label">Units consumed</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@Model.TimesConsumed</div>
+            <div class="stat-label">Consumption events</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@(Model.AvgDaysBetweenConsumptions.HasValue ? Model.AvgDaysBetweenConsumptions.Value.ToString("0.#") + " days" : "-")</div>
+            <div class="stat-label">Avg time between consumptions</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@(Model.UnitsPerWeek.HasValue ? Model.UnitsPerWeek.Value.ToString("0.##") : "-")</div>
+            <div class="stat-label">Units / week</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@(string.IsNullOrEmpty(Model.SpeedTrend) ? "-" : Model.SpeedTrend)</div>
+            <div class="stat-label">Consumption speed trend</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@(Model.CurrentPrice.HasValue ? Model.CurrentPrice.Value.ToString("0.00") + "€" : "-")</div>
+            <div class="stat-label">Current price</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">
+                @(Model.MinPrice.HasValue && Model.MaxPrice.HasValue ? Model.MinPrice.Value.ToString("0.00") + "€ - " + Model.MaxPrice.Value.ToString("0.00") + "€" : "-")
+            </div>
+            <div class="stat-label">Observed price range</div>
+        </div>
+    </div>
+
+    @if (Model.Insights.Count > 0)
+    {
+        <div class="insights">
+            <h4><span class="glyphicon glyphicon-stats"></span> Insights</h4>
+            <ul>
+                @foreach (var insight in Model.Insights)
+                {
+                    <li>@insight</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="chart-box">
+        <h4>Consumptions over time (units per event)</h4>
+        <div class="chart" id="chartEvents"></div>
+    </div>
+
+    @if (Model.IntervalSeries.Count > 0)
+    {
+        <div class="chart-box">
+            <h4>Consumption speed (days between consumptions — lower = faster)</h4>
+            <div class="chart" id="chartSpeed"></div>
+        </div>
+    }
+
+    @if (Model.PriceHistory.Count > 0)
+    {
+        <div class="chart-box">
+            <h4>Price fluctuations</h4>
+            <div class="chart" id="chartPrices"></div>
+        </div>
+    }
+
+    @if (Model.StorePrices.Count > 0)
+    {
+        <h3>Current prices per store</h3>
+        <table class="table" style="max-width:600px">
+            <tr>
+                <th>Store</th>
+                <th style="text-align: center;">Price</th>
+                <th style="text-align: center;">Last updated</th>
+            </tr>
+            @foreach (var sp in Model.StorePrices)
+            {
+                <tr>
+                    <td>@sp.Store</td>
+                    <td style="text-align: center;">@(sp.Price.HasValue ? sp.Price.Value.ToString("0.00") + "€" : "-")</td>
+                    <td style="text-align: center;">@(sp.UpdateDate.HasValue ? sp.UpdateDate.Value.ToString("dd-MM-yyyy HH:mm") : "-")</td>
+                </tr>
+            }
+        </table>
+    }
+</div>
+
+<script src="~/Scripts/core.js"></script>
+<script src="~/Scripts/charts.js"></script>
+<script>
+    var eventsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionEvents));
+    var intervalData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.IntervalSeries));
+    var priceData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.PriceHistory));
+
+    // Fixed categorical order (validated palette) — one hue per measure/entity, never cycled
+    var PALETTE = ["#2a78d6", "#008300", "#e87ba4", "#eda100", "#1baf7a", "#eb6834", "#4a3aa7", "#e34948"];
+    var CONSUMPTION_COLOR = PALETTE[0]; // units consumed
+    var SPEED_COLOR = PALETTE[1];       // days between consumptions
+    var INK_MUTED = "#898781";
+    var GRID_COLOR = "#e1e0d9";
+
+    function styleAxes(chart) {
+        chart.xAxes.each(function (axis) { styleAxis(axis); });
+        chart.yAxes.each(function (axis) { styleAxis(axis); });
+    }
+    function styleAxis(axis) {
+        axis.renderer.labels.template.fill = am4core.color(INK_MUTED);
+        axis.renderer.grid.template.stroke = am4core.color(GRID_COLOR);
+        axis.renderer.grid.template.strokeOpacity = 1;
+    }
+
+    // Consumption events over time
+    var chartEvents = am4core.create("chartEvents", am4charts.XYChart);
+    chartEvents.data = eventsData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
+    var eDateAxis = chartEvents.xAxes.push(new am4charts.DateAxis());
+    var eValueAxis = chartEvents.yAxes.push(new am4charts.ValueAxis());
+    eValueAxis.min = 0;
+    var eSeries = chartEvents.series.push(new am4charts.ColumnSeries());
+    eSeries.dataFields.dateX = "date";
+    eSeries.dataFields.valueY = "value";
+    eSeries.columns.template.fill = am4core.color(CONSUMPTION_COLOR);
+    eSeries.columns.template.strokeOpacity = 0;
+    eSeries.columns.template.width = am4core.percent(60);
+    eSeries.columns.template.column.cornerRadiusTopLeft = 4;
+    eSeries.columns.template.column.cornerRadiusTopRight = 4;
+    eSeries.tooltipText = "{dateX.formatDate('dd MMM yyyy HH:mm')}: [bold]{valueY}[/] units";
+    chartEvents.cursor = new am4charts.XYCursor();
+    chartEvents.cursor.lineY.disabled = true;
+    styleAxes(chartEvents);
+
+    // Consumption speed (gap in days between consecutive consumptions)
+    if (intervalData.length > 0) {
+        var chartSpeed = am4core.create("chartSpeed", am4charts.XYChart);
+        chartSpeed.data = intervalData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
+        var sDateAxis = chartSpeed.xAxes.push(new am4charts.DateAxis());
+        var sValueAxis = chartSpeed.yAxes.push(new am4charts.ValueAxis());
+        sValueAxis.min = 0;
+        var sSeries = chartSpeed.series.push(new am4charts.LineSeries());
+        sSeries.dataFields.dateX = "date";
+        sSeries.dataFields.valueY = "value";
+        sSeries.stroke = am4core.color(SPEED_COLOR);
+        sSeries.strokeWidth = 2;
+        sSeries.tooltipText = "{dateX.formatDate('dd MMM yyyy')}: [bold]{valueY}[/] days since previous consumption";
+        var sBullet = sSeries.bullets.push(new am4charts.CircleBullet());
+        sBullet.circle.radius = 4;
+        sBullet.circle.fill = am4core.color(SPEED_COLOR);
+        sBullet.circle.stroke = am4core.color("#fcfcfb");
+        sBullet.circle.strokeWidth = 2;
+        chartSpeed.cursor = new am4charts.XYCursor();
+        chartSpeed.cursor.snapToSeries = sSeries;
+        styleAxes(chartSpeed);
+    }
+
+    // Price fluctuations — one series per store, fixed palette order, legend for identity
+    if (priceData.length > 0) {
+        var chartPrices = am4core.create("chartPrices", am4charts.XYChart);
+        var stores = [];
+        priceData.forEach(function (p) { if (stores.indexOf(p.Store) === -1) stores.push(p.Store); });
+
+        chartPrices.data = priceData.map(function (p) {
+            var row = { date: new Date(p.Date.replace(" ", "T")) };
+            row["price_" + stores.indexOf(p.Store)] = p.Price;
+            return row;
+        });
+
+        var pDateAxis = chartPrices.xAxes.push(new am4charts.DateAxis());
+        var pValueAxis = chartPrices.yAxes.push(new am4charts.ValueAxis());
+
+        stores.forEach(function (store, i) {
+            var series = chartPrices.series.push(new am4charts.LineSeries());
+            series.dataFields.dateX = "date";
+            series.dataFields.valueY = "price_" + i;
+            series.name = store;
+            var color = PALETTE[i % PALETTE.length];
+            series.stroke = am4core.color(color);
+            series.strokeWidth = 2;
+            series.connect = true;
+            series.tooltipText = store + " — {dateX.formatDate('dd MMM yyyy')}: [bold]{valueY}€[/]";
+            var bullet = series.bullets.push(new am4charts.CircleBullet());
+            bullet.circle.radius = 4;
+            bullet.circle.fill = am4core.color(color);
+            bullet.circle.stroke = am4core.color("#fcfcfb");
+            bullet.circle.strokeWidth = 2;
+        });
+
+        if (stores.length > 1) {
+            chartPrices.legend = new am4charts.Legend();
+            chartPrices.legend.labels.template.fill = am4core.color("#52514e");
+        }
+
+        chartPrices.cursor = new am4charts.XYCursor();
+        styleAxes(chartPrices);
+    }
+</script>
