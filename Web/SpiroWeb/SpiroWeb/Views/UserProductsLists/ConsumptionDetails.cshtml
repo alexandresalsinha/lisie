@@ -172,7 +172,7 @@
     }
 
     <div class="chart-box">
-        <h4>Consumptions over time (units per event)</h4>
+        <h4>Consumptions over time (units per day)</h4>
         <div class="chart" id="chartEvents"></div>
     </div>
 
@@ -240,18 +240,23 @@
     // Consumption events over time
     var chartEvents = am4core.create("chartEvents", am4charts.XYChart);
     chartEvents.data = eventsData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
+    var _now = new Date();
+    var _endOfToday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + 1).getTime();
     var eDateAxis = chartEvents.xAxes.push(new am4charts.DateAxis());
+    eDateAxis.baseInterval = { timeUnit: "day", count: 1 };
+    eDateAxis.max = _endOfToday; // extend axis to today so the gap since the last consumption is visible
     var eValueAxis = chartEvents.yAxes.push(new am4charts.ValueAxis());
     eValueAxis.min = 0;
     var eSeries = chartEvents.series.push(new am4charts.ColumnSeries());
     eSeries.dataFields.dateX = "date";
     eSeries.dataFields.valueY = "value";
     eSeries.columns.template.fill = am4core.color(CONSUMPTION_COLOR);
-    eSeries.columns.template.strokeOpacity = 0;
+    eSeries.columns.template.stroke = am4core.color(CONSUMPTION_COLOR);
+    eSeries.columns.template.strokeWidth = 1;
     eSeries.columns.template.width = am4core.percent(60);
     eSeries.columns.template.column.cornerRadiusTopLeft = 4;
     eSeries.columns.template.column.cornerRadiusTopRight = 4;
-    eSeries.tooltipText = "{dateX.formatDate('dd MMM yyyy HH:mm')}: [bold]{valueY}[/] units";
+    eSeries.tooltipText = "{dateX.formatDate('dd MMM yyyy')}: [bold]{valueY}[/] units";
     chartEvents.cursor = new am4charts.XYCursor();
     chartEvents.cursor.lineY.disabled = true;
     styleAxes(chartEvents);
@@ -261,6 +266,7 @@
         var chartSpeed = am4core.create("chartSpeed", am4charts.XYChart);
         chartSpeed.data = intervalData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
         var sDateAxis = chartSpeed.xAxes.push(new am4charts.DateAxis());
+        sDateAxis.max = _endOfToday;
         var sValueAxis = chartSpeed.yAxes.push(new am4charts.ValueAxis());
         sValueAxis.min = 0;
         var sSeries = chartSpeed.series.push(new am4charts.LineSeries());
@@ -292,6 +298,7 @@
         });
 
         var pDateAxis = chartPrices.xAxes.push(new am4charts.DateAxis());
+        pDateAxis.max = _endOfToday;
         var pValueAxis = chartPrices.yAxes.push(new am4charts.ValueAxis());
 
         stores.forEach(function (store, i) {

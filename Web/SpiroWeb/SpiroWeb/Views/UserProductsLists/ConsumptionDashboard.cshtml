@@ -216,6 +216,8 @@
         chartMonthly.data = monthlyData.map(function (p) { return { date: new Date(p.Date), value: p.Value }; });
         var mDateAxis = chartMonthly.xAxes.push(new am4charts.DateAxis());
         mDateAxis.baseInterval = { timeUnit: "month", count: 1 };
+        var _now = new Date();
+        mDateAxis.max = new Date(_now.getFullYear(), _now.getMonth() + 1, 1).getTime(); // extend axis to the end of the current month
         var mValueAxis = chartMonthly.yAxes.push(new am4charts.ValueAxis());
         mValueAxis.min = 0;
         var mSeries = chartMonthly.series.push(new am4charts.ColumnSeries());

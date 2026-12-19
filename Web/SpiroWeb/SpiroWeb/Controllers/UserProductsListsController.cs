@@ -358,11 +358,14 @@ namespace SpiroWeb.Controllers
             model.LastConsumedDate = events.Last().InsertDate;
             model.BusiestDayOfWeek = events.GroupBy(c => c.InsertDate.DayOfWeek).OrderByDescending(g => g.Count()).First().Key.ToString();
 
-            model.ConsumptionEvents = events.Select(c => new ConsumptionDateChartPoint
-            {
-                Date = c.InsertDate.ToString("yyyy-MM-dd HH:mm:ss"),
-                Value = (double)(c.Quantity ?? 1)
-            }).ToList();
+            model.ConsumptionEvents = events
+                .GroupBy(c => c.InsertDate.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => new ConsumptionDateChartPoint
+                {
+                    Date = g.Key.ToString("yyyy-MM-dd"),
+                    Value = g.Sum(c => (double)(c.Quantity ?? 1))
+                }).ToList();
 
             // Consumption speed: gaps between consecutive consumptions
             var _gaps = new List<double>();
