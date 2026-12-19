@@ -33,6 +33,8 @@ namespace SpiroWeb.Models
     public class ConsumptionDashboardViewModel
     {
         public string UserId { get; set; }
+        public string DateStart { get; set; }
+        public string DateEnd { get; set; }
 
         // Metrics
         public int TotalEvents { get; set; }
@@ -72,6 +74,8 @@ namespace SpiroWeb.Models
     public class ProductConsumptionDetailViewModel
     {
         public string UserId { get; set; }
+        public string DateStart { get; set; }
+        public string DateEnd { get; set; }
         public int? ProductId { get; set; }
         public string ProductName { get; set; }
         public string Brand { get; set; }

@@ -176,23 +176,56 @@ namespace SpiroWeb.Controllers
             base.Dispose(disposing);
         }
 
-        // GET: UserProductsLists/ConsumptionDashboard?userId=xxx&page=1
+        private static readonly string[] _dateFilterFormats = { "dd-MM-yyyy", "d-M-yyyy", "yyyy-MM-dd" };
+
+        // Parses dd-MM-yyyy (ISO yyyy-MM-dd also accepted) range values; end date is made inclusive (23:59:59)
+        private static void ParseDateRange(string dateStart, string dateEnd, out DateTime? rangeStart, out DateTime? rangeEnd)
+        {
+            rangeStart = null;
+            rangeEnd = null;
+            DateTime _parsed;
+            if (!string.IsNullOrEmpty(dateStart) && DateTime.TryParseExact(dateStart, _dateFilterFormats, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _parsed))
+            {
+                rangeStart = _parsed.Date;
+            }
+            if (!string.IsNullOrEmpty(dateEnd) && DateTime.TryParseExact(dateEnd, _dateFilterFormats, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _parsed))
+            {
+                rangeEnd = _parsed.Date.AddDays(1).AddSeconds(-1);
+            }
+        }
+
+        // GET: UserProductsLists/ConsumptionDashboard?userId=xxx&page=1&dateStart=2026-01-01&dateEnd=2026-12-31
         [Authorize]
-        public ActionResult ConsumptionDashboard(string userId, int page = 1, int pageSize = 20)
+        public ActionResult ConsumptionDashboard(string userId, string dateStart = "", string dateEnd = "", int page = 1, int pageSize = 20)
         {
             if (string.IsNullOrEmpty(userId))
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "userId is required");
             }
 
-            var history = db.UserProductsListHistory.Include("Products")
-                .Where(c => c.UserId == userId && c.ListName == "consumed")
-                .OrderBy(c => c.InsertDate)
-                .ToList();
+            DateTime? _rangeStart, _rangeEnd;
+            ParseDateRange(dateStart, dateEnd, out _rangeStart, out _rangeEnd);
+
+            var historyQuery = db.UserProductsListHistory.Include("Products")
+                .Where(c => c.UserId == userId && c.ListName == "consumed");
+            if (_rangeStart.HasValue)
+            {
+                DateTime _s = _rangeStart.Value;
+                historyQuery = historyQuery.Where(c => c.InsertDate >= _s);
+            }
+            if (_rangeEnd.HasValue)
+            {
+                DateTime _e = _rangeEnd.Value;
+                historyQuery = historyQuery.Where(c => c.InsertDate <= _e);
+            }
+
+            var history = historyQuery.OrderBy(c => c.InsertDate).ToList();
 
             var model = new ConsumptionDashboardViewModel
             {
                 UserId = userId,
+                DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
+                DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
                 Insights = new List<string>(),
                 ConsumptionPerMonth = new List<ConsumptionDateChartPoint>(),
                 ConsumptionByDayOfWeek = new List<ConsumptionChartPoint>(),
@@ -312,22 +345,60 @@ namespace SpiroWeb.Controllers
 
         // GET: UserProductsLists/ConsumptionDetails?userId=xxx&productId=1 (or &productName=xxx for free-text entries)
         [Authorize]
-        public ActionResult ConsumptionDetails(string userId, int? productId, string productName = null)
+        public ActionResult ConsumptionDetails(string userId, int? productId, string productName = null, string dateStart = "", string dateEnd = "")
         {
             if (string.IsNullOrEmpty(userId) || (productId == null && string.IsNullOrEmpty(productName)))
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "userId and productId (or productName) are required");
             }
 
-            var events = db.UserProductsListHistory.Include("Products")
+            DateTime? _rangeStart, _rangeEnd;
+            ParseDateRange(dateStart, dateEnd, out _rangeStart, out _rangeEnd);
+
+            var eventsQuery = db.UserProductsListHistory.Include("Products")
                 .Where(c => c.UserId == userId && c.ListName == "consumed" &&
-                    (productId != null ? c.ProductId == productId : (c.ProductId == null && c.ProductName == productName)))
-                .OrderBy(c => c.InsertDate)
-                .ToList();
+                    (productId != null ? c.ProductId == productId : (c.ProductId == null && c.ProductName == productName)));
+            if (_rangeStart.HasValue)
+            {
+                DateTime _s = _rangeStart.Value;
+                eventsQuery = eventsQuery.Where(c => c.InsertDate >= _s);
+            }
+            if (_rangeEnd.HasValue)
+            {
+                DateTime _e = _rangeEnd.Value;
+                eventsQuery = eventsQuery.Where(c => c.InsertDate <= _e);
+            }
+
+            var events = eventsQuery.OrderBy(c => c.InsertDate).ToList();
 
             if (events.Count == 0)
             {
-                return HttpNotFound();
+                if (!_rangeStart.HasValue && !_rangeEnd.HasValue)
+                {
+                    return HttpNotFound();
+                }
+
+                // Nothing in the filtered range: render an empty state so the filter can be cleared
+                var _filteredOutProduct = productId.HasValue ? db.Products.Find(productId.Value) : null;
+                return View(new ProductConsumptionDetailViewModel
+                {
+                    UserId = userId,
+                    DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
+                    DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
+                    ProductId = productId,
+                    ProductName = _filteredOutProduct != null ? _filteredOutProduct.Name : productName,
+                    Brand = _filteredOutProduct != null ? _filteredOutProduct.Brand : null,
+                    Category = _filteredOutProduct != null ? _filteredOutProduct.CategoryString : null,
+                    Weight = _filteredOutProduct != null ? _filteredOutProduct.Weight : null,
+                    Barcode = _filteredOutProduct != null ? _filteredOutProduct.Barcode : null,
+                    ProductCreatedDate = _filteredOutProduct != null ? _filteredOutProduct.InsertDate : null,
+                    CurrentPrice = _filteredOutProduct != null ? _filteredOutProduct.Price : null,
+                    Insights = new List<string>(),
+                    ConsumptionEvents = new List<ConsumptionDateChartPoint>(),
+                    IntervalSeries = new List<ConsumptionDateChartPoint>(),
+                    PriceHistory = new List<ProductPricePoint>(),
+                    StorePrices = new List<StoreCurrentPrice>()
+                });
             }
 
             var product = events.Select(c => c.Products).FirstOrDefault(p => p != null);
@@ -335,6 +406,8 @@ namespace SpiroWeb.Controllers
             var model = new ProductConsumptionDetailViewModel
             {
                 UserId = userId,
+                DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
+                DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
                 ProductId = productId,
                 ProductName = product != null ? product.Name : (events.First().ProductName ?? productName),
                 Brand = product != null ? product.Brand : null,
@@ -422,7 +495,18 @@ namespace SpiroWeb.Controllers
             {
                 var _stores = db.Stores.ToList();
 
-                var _priceUpdates = db.ProductPricesUpdates.Where(p => p.ProductId == productId.Value).OrderBy(p => p.CreateDate).ToList();
+                var _priceUpdatesQuery = db.ProductPricesUpdates.Where(p => p.ProductId == productId.Value);
+                if (_rangeStart.HasValue)
+                {
+                    DateTime _s = _rangeStart.Value;
+                    _priceUpdatesQuery = _priceUpdatesQuery.Where(p => p.CreateDate >= _s);
+                }
+                if (_rangeEnd.HasValue)
+                {
+                    DateTime _e = _rangeEnd.Value;
+                    _priceUpdatesQuery = _priceUpdatesQuery.Where(p => p.CreateDate <= _e);
+                }
+                var _priceUpdates = _priceUpdatesQuery.OrderBy(p => p.CreateDate).ToList();
                 model.PriceUpdatesCount = _priceUpdates.Count;
                 model.PriceHistory = _priceUpdates.Select(p => new ProductPricePoint
                 {

@@ -1,6 +1,8 @@
 ﻿@model SpiroWeb.Models.ProductConsumptionDetailViewModel
 @{
     ViewBag.Title = "Consumption Details - " + Model.ProductName;
+    string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
+    string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
 }
 
 <style>
@@ -66,6 +68,29 @@
         height: 320px;
     }
 
+    .consumption-filter {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 12px 0;
+    }
+
+    .consumption-filter label {
+        margin: 0;
+        color: #52514e;
+        font-weight: normal;
+    }
+
+    .consumption-filter input {
+        display: inline-block;
+        width: 130px;
+    }
+
     .consumption-details .product-header {
         display: flex;
         align-items: center;
@@ -85,10 +110,22 @@
 <div class="consumption-details">
 
     <p>
-        <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId })">
+        <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">
             <span class="glyphicon glyphicon-chevron-left"></span> Back to consumption dashboard
         </a>
     </p>
+
+    <div class="consumption-filter">
+        <label for="filterDateStart">From</label>
+        <input type="text" id="filterDateStart" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateStart" />
+        <label for="filterDateEnd">To</label>
+        <input type="text" id="filterDateEnd" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateEnd" />
+        <button type="button" class="btn btn-default" onclick="applyDateFilter()">Apply</button>
+        @if (filterDateStart != null || filterDateEnd != null)
+        {
+            <a href="@Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = Model.ProductId, productName = (Model.ProductId == null ? Model.ProductName : null) })">Clear filter</a>
+        }
+    </div>
 
     <div class="product-header">
         @if (Model.ProductId != null)
@@ -120,7 +157,10 @@
                 {
                     <span>Product created at: <strong>@Model.ProductCreatedDate.Value.ToString("dd-MM-yyyy HH:mm")</strong> &middot; </span>
                 }
-                <span>First consumed: <strong>@Model.FirstConsumedDate.Value.ToString("dd-MM-yyyy")</strong> &middot; Last consumed: <strong>@Model.LastConsumedDate.Value.ToString("dd-MM-yyyy")</strong></span>
+                @if (Model.FirstConsumedDate.HasValue)
+                {
+                    <span>First consumed: <strong>@Model.FirstConsumedDate.Value.ToString("dd-MM-yyyy")</strong> &middot; Last consumed: <strong>@Model.LastConsumedDate.Value.ToString("dd-MM-yyyy")</strong></span>
+                }
             </div>
         </div>
     </div>
@@ -171,10 +211,17 @@
         </div>
     }
 
-    <div class="chart-box">
-        <h4>Consumptions over time (units per day)</h4>
-        <div class="chart" id="chartEvents"></div>
-    </div>
+    @if (Model.TimesConsumed == 0)
+    {
+        <div class="alert alert-info">No consumptions of this product in the selected date range.</div>
+    }
+    else
+    {
+        <div class="chart-box">
+            <h4>Consumptions over time (units per day)</h4>
+            <div class="chart" id="chartEvents"></div>
+        </div>
+    }
 
     @if (Model.IntervalSeries.Count > 0)
     {
@@ -238,9 +285,29 @@
     }
 
     // Consumption events over time
+    if (eventsData.length > 0) {
     var chartEvents = am4core.create("chartEvents", am4charts.XYChart);
     chartEvents.data = eventsData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
-    var _now = new Date();
+    $(function () {
+        $("#filterDateStart").datepicker({ dateFormat: "dd-mm-yy" });
+        $("#filterDateEnd").datepicker({ dateFormat: "dd-mm-yy" });
+    });
+    function applyDateFilter() {
+        var params = new URLSearchParams(window.location.search);
+        var s = document.getElementById("filterDateStart").value;
+        var e = document.getElementById("filterDateEnd").value;
+        if (s) params.set("dateStart", s); else params.delete("dateStart");
+        if (e) params.set("dateEnd", e); else params.delete("dateEnd");
+        window.location.search = params.toString();
+    }
+
+    // Axis end: today, or the filtered end date when a range is applied
+    var _filterEnd = "@Model.DateEnd"; // dd-MM-yyyy
+    function parseFilterDate(s) {
+        var p = s.split("-");
+        return new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+    }
+    var _now = _filterEnd ? parseFilterDate(_filterEnd) : new Date();
     var _endOfToday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + 1).getTime();
     var eDateAxis = chartEvents.xAxes.push(new am4charts.DateAxis());
     eDateAxis.baseInterval = { timeUnit: "day", count: 1 };
@@ -260,6 +327,7 @@
     chartEvents.cursor = new am4charts.XYCursor();
     chartEvents.cursor.lineY.disabled = true;
     styleAxes(chartEvents);
+    }
 
     // Consumption speed (gap in days between consecutive consumptions)
     if (intervalData.length > 0) {

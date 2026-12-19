@@ -2,6 +2,8 @@
 @using PagedList.Mvc;
 @{
     ViewBag.Title = "Consumption Dashboard";
+    string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
+    string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
 }
 
 <style>
@@ -66,6 +68,29 @@
         width: 100%;
         height: 320px;
     }
+
+    .consumption-filter {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 12px 0;
+    }
+
+    .consumption-filter label {
+        margin: 0;
+        color: #52514e;
+        font-weight: normal;
+    }
+
+    .consumption-filter input {
+        display: inline-block;
+        width: 130px;
+    }
 </style>
 
 <div class="consumption-dashboard">
@@ -79,9 +104,21 @@
         }
     </p>
 
+    <div class="consumption-filter">
+        <label for="filterDateStart">From</label>
+        <input type="text" id="filterDateStart" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateStart" />
+        <label for="filterDateEnd">To</label>
+        <input type="text" id="filterDateEnd" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateEnd" />
+        <button type="button" class="btn btn-default" onclick="applyDateFilter()">Apply</button>
+        @if (filterDateStart != null || filterDateEnd != null)
+        {
+            <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId })">Clear filter</a>
+        }
+    </div>
+
     @if (Model.TotalEvents == 0)
     {
-        <div class="alert alert-info">No consumption history found for this user.</div>
+        <div class="alert alert-info">No consumption history found for this user@(filterDateStart != null || filterDateEnd != null ? " in the selected date range" : "").</div>
     }
     else
     {
@@ -161,7 +198,7 @@
             </tr>
             @foreach (var item in Model.MostConsumedProducts)
             {
-                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null) });
+                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd });
                 <tr style="cursor:pointer" onclick="window.location='@detailsUrl'">
                     <td style="text-align: center; vertical-align: middle;">
                         @if (item.ProductId != null)
@@ -184,9 +221,25 @@
             }
         </table>
 
-        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page }))
+        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd }))
     }
 </div>
+
+<script>
+    $(function () {
+        $("#filterDateStart").datepicker({ dateFormat: "dd-mm-yy" });
+        $("#filterDateEnd").datepicker({ dateFormat: "dd-mm-yy" });
+    });
+    function applyDateFilter() {
+        var params = new URLSearchParams(window.location.search);
+        params.set("page", "1");
+        var s = document.getElementById("filterDateStart").value;
+        var e = document.getElementById("filterDateEnd").value;
+        if (s) params.set("dateStart", s); else params.delete("dateStart");
+        if (e) params.set("dateEnd", e); else params.delete("dateEnd");
+        window.location.search = params.toString();
+    }
+</script>
 
 @if (Model.TotalEvents > 0)
 {
@@ -216,8 +269,14 @@
         chartMonthly.data = monthlyData.map(function (p) { return { date: new Date(p.Date), value: p.Value }; });
         var mDateAxis = chartMonthly.xAxes.push(new am4charts.DateAxis());
         mDateAxis.baseInterval = { timeUnit: "month", count: 1 };
-        var _now = new Date();
-        mDateAxis.max = new Date(_now.getFullYear(), _now.getMonth() + 1, 1).getTime(); // extend axis to the end of the current month
+        // Extend the axis to the end of the current month, or of the filtered end date when a range is applied
+        var _filterEnd = "@Model.DateEnd"; // dd-MM-yyyy
+        var _axisEndBase = _filterEnd ? parseFilterDate(_filterEnd) : new Date();
+        mDateAxis.max = new Date(_axisEndBase.getFullYear(), _axisEndBase.getMonth() + 1, 1).getTime();
+        function parseFilterDate(s) {
+            var p = s.split("-");
+            return new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+        }
         var mValueAxis = chartMonthly.yAxes.push(new am4charts.ValueAxis());
         mValueAxis.min = 0;
         var mSeries = chartMonthly.series.push(new am4charts.ColumnSeries());
