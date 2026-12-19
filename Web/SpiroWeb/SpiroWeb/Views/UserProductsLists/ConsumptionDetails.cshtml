@@ -1,4 +1,5 @@
 ﻿@model SpiroWeb.Models.ProductConsumptionDetailViewModel
+@using PagedList.Mvc;
 @{
     ViewBag.Title = "Consumption Details - " + Model.ProductName;
     string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
@@ -257,6 +258,36 @@
                 </tr>
             }
         </table>
+    }
+
+    @if (Model.ConsumptionHistory != null && Model.ConsumptionHistory.TotalItemCount > 0)
+    {
+        <h3>Consumption history</h3>
+        <table class="table" style="max-width:700px">
+            <tr>
+                <th style="text-align: center;">#</th>
+                <th style="text-align: center;">Consumed at</th>
+                <th style="text-align: center;">Quantity</th>
+                <th style="text-align: center;">Weight</th>
+                <th style="text-align: center;">Days since previous</th>
+            </tr>
+            @{
+                int rowNumber = Model.ConsumptionHistory.TotalItemCount - ((Model.ConsumptionHistory.PageNumber - 1) * Model.ConsumptionHistory.PageSize);
+            }
+            @foreach (var ev in Model.ConsumptionHistory)
+            {
+                <tr>
+                    <td style="text-align: center; vertical-align: middle;">@rowNumber</td>
+                    <td style="text-align: center; vertical-align: middle;">@ev.InsertDate.ToString("dd-MM-yyyy HH:mm")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(ev.Quantity.HasValue ? ev.Quantity.Value.ToString() : "-")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(ev.QuantityWeight.HasValue ? ev.QuantityWeight.Value.ToString("0.###") : "-")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(ev.DaysSincePrevious.HasValue ? ev.DaysSincePrevious.Value.ToString("0.#") : "-")</td>
+                </tr>
+                rowNumber--;
+            }
+        </table>
+
+        @Html.PagedListPager(Model.ConsumptionHistory, page => Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = Model.ProductId, productName = (Model.ProductId == null ? Model.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd, page }))
     }
 </div>
 

@@ -71,6 +71,14 @@ namespace SpiroWeb.Models
         public DateTime? UpdateDate { get; set; }
     }
 
+    public class ConsumptionEventRow
+    {
+        public DateTime InsertDate { get; set; }
+        public int? Quantity { get; set; }
+        public decimal? QuantityWeight { get; set; }
+        public double? DaysSincePrevious { get; set; }
+    }
+
     public class ProductConsumptionDetailViewModel
     {
         public string UserId { get; set; }
@@ -116,5 +124,8 @@ namespace SpiroWeb.Models
         public List<ConsumptionDateChartPoint> IntervalSeries { get; set; }
         public List<ProductPricePoint> PriceHistory { get; set; }
         public List<StoreCurrentPrice> StorePrices { get; set; }
+
+        // Consumption history of this product for this user (paginated, newest first)
+        public IPagedList<ConsumptionEventRow> ConsumptionHistory { get; set; }
     }
 }

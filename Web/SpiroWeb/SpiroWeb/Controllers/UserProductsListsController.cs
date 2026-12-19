@@ -345,7 +345,7 @@ namespace SpiroWeb.Controllers
 
         // GET: UserProductsLists/ConsumptionDetails?userId=xxx&productId=1 (or &productName=xxx for free-text entries)
         [Authorize]
-        public ActionResult ConsumptionDetails(string userId, int? productId, string productName = null, string dateStart = "", string dateEnd = "")
+        public ActionResult ConsumptionDetails(string userId, int? productId, string productName = null, string dateStart = "", string dateEnd = "", int page = 1, int pageSize = 20)
         {
             if (string.IsNullOrEmpty(userId) || (productId == null && string.IsNullOrEmpty(productName)))
             {
@@ -397,7 +397,8 @@ namespace SpiroWeb.Controllers
                     ConsumptionEvents = new List<ConsumptionDateChartPoint>(),
                     IntervalSeries = new List<ConsumptionDateChartPoint>(),
                     PriceHistory = new List<ProductPricePoint>(),
-                    StorePrices = new List<StoreCurrentPrice>()
+                    StorePrices = new List<StoreCurrentPrice>(),
+                    ConsumptionHistory = new List<ConsumptionEventRow>().ToPagedList(1, pageSize)
                 });
             }
 
@@ -452,6 +453,20 @@ namespace SpiroWeb.Controllers
                     Value = Math.Round(_gapDays, 2)
                 });
             }
+
+            // Consumption history list of this product (paginated, newest first)
+            var _eventRows = new List<ConsumptionEventRow>();
+            for (int i = 0; i < events.Count; i++)
+            {
+                _eventRows.Add(new ConsumptionEventRow
+                {
+                    InsertDate = events[i].InsertDate,
+                    Quantity = events[i].Quantity,
+                    QuantityWeight = events[i].QuantityWeight,
+                    DaysSincePrevious = i > 0 ? (double?)Math.Round((events[i].InsertDate - events[i - 1].InsertDate).TotalDays, 1) : null
+                });
+            }
+            model.ConsumptionHistory = _eventRows.OrderByDescending(r => r.InsertDate).ToPagedList(page, pageSize);
 
             if (_gaps.Count > 0)
             {
