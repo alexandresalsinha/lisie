@@ -176,6 +176,10 @@
             <div class="stat-label">Consumption events</div>
         </div>
         <div class="stat-tile">
+            <div class="stat-value">@Model.TotalBoughtQuantity.ToString("0.#")</div>
+            <div class="stat-label">Units bought (@Model.TimesBought purchases)</div>
+        </div>
+        <div class="stat-tile">
             <div class="stat-value">@(Model.AvgDaysBetweenConsumptions.HasValue ? Model.AvgDaysBetweenConsumptions.Value.ToString("0.#") + " days" : "-")</div>
             <div class="stat-label">Avg time between consumptions</div>
         </div>
@@ -212,14 +216,14 @@
         </div>
     }
 
-    @if (Model.TimesConsumed == 0)
+    @if (Model.TimesConsumed == 0 && Model.TimesBought == 0)
     {
-        <div class="alert alert-info">No consumptions of this product in the selected date range.</div>
+        <div class="alert alert-info">No consumptions or purchases of this product in the selected date range.</div>
     }
     else
     {
         <div class="chart-box">
-            <h4>Consumptions over time (units per day)</h4>
+            <h4>Consumptions and purchases over time (units per day)</h4>
             <div class="chart" id="chartEvents"></div>
         </div>
     }
@@ -262,14 +266,15 @@
 
     @if (Model.ConsumptionHistory != null && Model.ConsumptionHistory.TotalItemCount > 0)
     {
-        <h3>Consumption history of @Model.ProductName</h3>
-        <table class="table" style="max-width:700px">
+        <h3>Consumption &amp; purchase history of @Model.ProductName</h3>
+        <table class="table" style="max-width:800px">
             <tr>
                 <th style="text-align: center;">#</th>
-                <th style="text-align: center;">Consumed at</th>
+                <th style="text-align: center;">Type</th>
+                <th style="text-align: center;">Date</th>
                 <th style="text-align: center;">Quantity</th>
                 <th style="text-align: center;">Weight</th>
-                <th style="text-align: center;">Days since previous</th>
+                <th style="text-align: center;">Days since previous (same type)</th>
             </tr>
             @{
                 int rowNumber = Model.ConsumptionHistory.TotalItemCount - ((Model.ConsumptionHistory.PageNumber - 1) * Model.ConsumptionHistory.PageSize);
@@ -278,6 +283,16 @@
             {
                 <tr>
                     <td style="text-align: center; vertical-align: middle;">@rowNumber</td>
+                    <td style="text-align: center; vertical-align: middle;">
+                        @if (ev.ListName == "bought")
+                        {
+                            <span class="label" style="background-color:#008300">Bought</span>
+                        }
+                        else
+                        {
+                            <span class="label" style="background-color:#2a78d6">Consumed</span>
+                        }
+                    </td>
                     <td style="text-align: center; vertical-align: middle;">@ev.InsertDate.ToString("dd-MM-yyyy HH:mm")</td>
                     <td style="text-align: center; vertical-align: middle;">@(ev.Quantity.HasValue ? ev.Quantity.Value.ToString() : "-")</td>
                     <td style="text-align: center; vertical-align: middle;">@(ev.QuantityWeight.HasValue ? ev.QuantityWeight.Value.ToString("0.###") : "-")</td>
@@ -295,13 +310,15 @@
 <script src="~/Scripts/charts.js"></script>
 <script>
     var eventsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionEvents));
+    var boughtData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.BoughtEvents));
     var intervalData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.IntervalSeries));
     var priceData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.PriceHistory));
 
     // Fixed categorical order (validated palette) — one hue per measure/entity, never cycled
     var PALETTE = ["#2a78d6", "#008300", "#e87ba4", "#eda100", "#1baf7a", "#eb6834", "#4a3aa7", "#e34948"];
     var CONSUMPTION_COLOR = PALETTE[0]; // units consumed
-    var SPEED_COLOR = PALETTE[1];       // days between consumptions
+    var BOUGHT_COLOR = PALETTE[1];      // units bought
+    var SPEED_COLOR = PALETTE[4];       // days between consumptions
     var INK_MUTED = "#898781";
     var GRID_COLOR = "#e1e0d9";
 
@@ -315,10 +332,7 @@
         axis.renderer.grid.template.strokeOpacity = 1;
     }
 
-    // Consumption events over time
-    if (eventsData.length > 0) {
-    var chartEvents = am4core.create("chartEvents", am4charts.XYChart);
-    chartEvents.data = eventsData.map(function (p) { return { date: new Date(p.Date.replace(" ", "T")), value: p.Value }; });
+    // Date-range filter controls (must stay outside any chart guard so they also work on empty pages)
     $(function () {
         $("#filterDateStart").datepicker({ dateFormat: "dd-mm-yy" });
         $("#filterDateEnd").datepicker({ dateFormat: "dd-mm-yy" });
@@ -340,21 +354,43 @@
     }
     var _now = _filterEnd ? parseFilterDate(_filterEnd) : new Date();
     var _endOfToday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + 1).getTime();
+
+    // Consumption and purchase events over time (merged rows: { date, consumed, bought })
+    if (eventsData.length > 0 || boughtData.length > 0) {
+    var _dayMap = {};
+    eventsData.forEach(function (p) { (_dayMap[p.Date] = _dayMap[p.Date] || {}).consumed = p.Value; });
+    boughtData.forEach(function (p) { (_dayMap[p.Date] = _dayMap[p.Date] || {}).bought = p.Value; });
+
+    var chartEvents = am4core.create("chartEvents", am4charts.XYChart);
+    chartEvents.data = Object.keys(_dayMap).sort().map(function (k) {
+        return { date: new Date(k.replace(" ", "T")), consumed: _dayMap[k].consumed || null, bought: _dayMap[k].bought || null };
+    });
     var eDateAxis = chartEvents.xAxes.push(new am4charts.DateAxis());
     eDateAxis.baseInterval = { timeUnit: "day", count: 1 };
     eDateAxis.max = _endOfToday; // extend axis to today so the gap since the last consumption is visible
     var eValueAxis = chartEvents.yAxes.push(new am4charts.ValueAxis());
     eValueAxis.min = 0;
-    var eSeries = chartEvents.series.push(new am4charts.ColumnSeries());
-    eSeries.dataFields.dateX = "date";
-    eSeries.dataFields.valueY = "value";
-    eSeries.columns.template.fill = am4core.color(CONSUMPTION_COLOR);
-    eSeries.columns.template.stroke = am4core.color(CONSUMPTION_COLOR);
-    eSeries.columns.template.strokeWidth = 1;
-    eSeries.columns.template.width = am4core.percent(60);
-    eSeries.columns.template.column.cornerRadiusTopLeft = 4;
-    eSeries.columns.template.column.cornerRadiusTopRight = 4;
-    eSeries.tooltipText = "{dateX.formatDate('dd MMM yyyy')}: [bold]{valueY}[/] units";
+
+    function addEventsSeries(field, name, color) {
+        var s = chartEvents.series.push(new am4charts.ColumnSeries());
+        s.dataFields.dateX = "date";
+        s.dataFields.valueY = field;
+        s.name = name;
+        s.columns.template.fill = am4core.color(color);
+        s.columns.template.stroke = am4core.color(color);
+        s.columns.template.strokeWidth = 1;
+        s.columns.template.width = am4core.percent(60);
+        s.columns.template.column.cornerRadiusTopLeft = 4;
+        s.columns.template.column.cornerRadiusTopRight = 4;
+        s.tooltipText = name + " — {dateX.formatDate('dd MMM yyyy')}: [bold]{valueY}[/] units";
+        return s;
+    }
+    if (eventsData.length > 0) { addEventsSeries("consumed", "Consumed", CONSUMPTION_COLOR); }
+    if (boughtData.length > 0) { addEventsSeries("bought", "Bought", BOUGHT_COLOR); }
+    if (eventsData.length > 0 && boughtData.length > 0) {
+        chartEvents.legend = new am4charts.Legend();
+        chartEvents.legend.labels.template.fill = am4core.color("#52514e");
+    }
     chartEvents.cursor = new am4charts.XYCursor();
     chartEvents.cursor.lineY.disabled = true;
     styleAxes(chartEvents);

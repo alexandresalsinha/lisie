@@ -118,9 +118,9 @@
         }
     </div>
 
-    @if (Model.TotalEvents == 0)
+    @if (Model.TotalEvents == 0 && Model.TotalBoughtEvents == 0)
     {
-        <div class="alert alert-info">No consumption history found for this user@(filterDateStart != null || filterDateEnd != null ? " in the selected date range" : "").</div>
+        <div class="alert alert-info">No consumption or purchase history found for this user@(filterDateStart != null || filterDateEnd != null ? " in the selected date range" : "").</div>
     }
     else
     {
@@ -132,6 +132,10 @@
             <div class="stat-tile">
                 <div class="stat-value">@Model.TotalEvents</div>
                 <div class="stat-label">Consumption events</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalBoughtQuantity.ToString("0.#")</div>
+                <div class="stat-label">Units bought (@Model.TotalBoughtEvents purchases)</div>
             </div>
             <div class="stat-tile">
                 <div class="stat-value">@Model.DistinctProducts</div>
@@ -165,7 +169,7 @@
         }
 
         <div class="chart-box">
-            <h4>Units consumed per month</h4>
+            <h4>Units consumed and bought per month</h4>
             <div class="chart" id="chartMonthly"></div>
         </div>
 
@@ -209,6 +213,7 @@
                     <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">Total consumed</a>@(orderedByRecent ? "" : " ▼")
                 </th>
                 <th style="text-align: center;">Times consumed</th>
+                <th style="text-align: center;">Total bought</th>
                 <th style="text-align: center;">First consumed</th>
                 <th style="text-align: center;">
                     <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent" })">Last consumed</a>@(orderedByRecent ? " ▼" : "")
@@ -233,6 +238,7 @@
                     <td style="text-align: center; vertical-align: middle;">@item.Category</td>
                     <td style="text-align: center; vertical-align: middle;"><strong>@item.TotalQuantity.ToString("0.#")</strong></td>
                     <td style="text-align: center; vertical-align: middle;">@item.TimesConsumed</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.TimesBought > 0 ? item.TotalBoughtQuantity.ToString("0.#") : "-")</td>
                     <td style="text-align: center; vertical-align: middle;">@item.FirstConsumedDate.ToString("dd-MM-yyyy")</td>
                     <td style="text-align: center; vertical-align: middle;">@item.LastConsumedDate.ToString("dd-MM-yyyy")</td>
                     <td style="text-align: center; vertical-align: middle;">@(item.CurrentPrice.HasValue ? item.CurrentPrice.Value.ToString("0.00") + "€" : "-")</td>
@@ -261,16 +267,18 @@
     }
 </script>
 
-@if (Model.TotalEvents > 0)
+@if (Model.TotalEvents > 0 || Model.TotalBoughtEvents > 0)
 {
     <script src="~/Scripts/core.js"></script>
     <script src="~/Scripts/charts.js"></script>
     <script>
         var monthlyData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionPerMonth));
+        var boughtMonthlyData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.BoughtPerMonth));
         var dayOfWeekData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionByDayOfWeek));
         var topProductsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.TopProductsChart));
 
-        var SERIES_COLOR = "#2a78d6"; // same measure (units consumed) on every chart → one hue
+        var SERIES_COLOR = "#2a78d6"; // units consumed
+        var BOUGHT_COLOR = "#008300"; // units bought
         var INK_MUTED = "#898781";
         var GRID_COLOR = "#e1e0d9";
 
@@ -284,9 +292,15 @@
             axis.renderer.grid.template.strokeOpacity = 1;
         }
 
-        // Units consumed per month
+        // Units consumed and bought per month (merged rows: { date, consumed, bought })
+        var _monthMap = {};
+        monthlyData.forEach(function (p) { (_monthMap[p.Date] = _monthMap[p.Date] || {}).consumed = p.Value; });
+        boughtMonthlyData.forEach(function (p) { (_monthMap[p.Date] = _monthMap[p.Date] || {}).bought = p.Value; });
+
         var chartMonthly = am4core.create("chartMonthly", am4charts.XYChart);
-        chartMonthly.data = monthlyData.map(function (p) { return { date: new Date(p.Date), value: p.Value }; });
+        chartMonthly.data = Object.keys(_monthMap).sort().map(function (k) {
+            return { date: new Date(k), consumed: _monthMap[k].consumed || 0, bought: _monthMap[k].bought || 0 };
+        });
         var mDateAxis = chartMonthly.xAxes.push(new am4charts.DateAxis());
         mDateAxis.baseInterval = { timeUnit: "month", count: 1 };
         // Extend the axis to the end of the current month, or of the filtered end date when a range is applied
@@ -299,14 +313,25 @@
         }
         var mValueAxis = chartMonthly.yAxes.push(new am4charts.ValueAxis());
         mValueAxis.min = 0;
-        var mSeries = chartMonthly.series.push(new am4charts.ColumnSeries());
-        mSeries.dataFields.dateX = "date";
-        mSeries.dataFields.valueY = "value";
-        mSeries.columns.template.fill = am4core.color(SERIES_COLOR);
-        mSeries.columns.template.strokeOpacity = 0;
-        mSeries.columns.template.column.cornerRadiusTopLeft = 4;
-        mSeries.columns.template.column.cornerRadiusTopRight = 4;
-        mSeries.tooltipText = "{dateX.formatDate('MMM yyyy')}: [bold]{valueY}[/] units";
+
+        function addMonthlySeries(field, name, color) {
+            var s = chartMonthly.series.push(new am4charts.ColumnSeries());
+            s.dataFields.dateX = "date";
+            s.dataFields.valueY = field;
+            s.name = name;
+            s.columns.template.fill = am4core.color(color);
+            s.columns.template.strokeOpacity = 0;
+            s.columns.template.column.cornerRadiusTopLeft = 4;
+            s.columns.template.column.cornerRadiusTopRight = 4;
+            s.tooltipText = name + " — {dateX.formatDate('MMM yyyy')}: [bold]{valueY}[/] units";
+            return s;
+        }
+        addMonthlySeries("consumed", "Consumed", SERIES_COLOR);
+        if (boughtMonthlyData.length > 0) {
+            addMonthlySeries("bought", "Bought", BOUGHT_COLOR);
+            chartMonthly.legend = new am4charts.Legend();
+            chartMonthly.legend.labels.template.fill = am4core.color("#52514e");
+        }
         chartMonthly.cursor = new am4charts.XYCursor();
         chartMonthly.cursor.lineY.disabled = true;
         styleAxes(chartMonthly);

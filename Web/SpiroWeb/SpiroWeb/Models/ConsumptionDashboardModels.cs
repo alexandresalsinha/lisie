@@ -20,6 +20,7 @@ namespace SpiroWeb.Models
     // Used instead of loading full entities so the Products.Picture blob is never transferred.
     public class ConsumedHistoryRow
     {
+        public string ListName { get; set; }
         public int? ProductId { get; set; }
         public string ProductName { get; set; }
         public string Brand { get; set; }
@@ -41,6 +42,8 @@ namespace SpiroWeb.Models
         public string Category { get; set; }
         public double TotalQuantity { get; set; }
         public int TimesConsumed { get; set; }
+        public int TimesBought { get; set; }
+        public double TotalBoughtQuantity { get; set; }
         public DateTime FirstConsumedDate { get; set; }
         public DateTime LastConsumedDate { get; set; }
         public double? CurrentPrice { get; set; }
@@ -67,8 +70,13 @@ namespace SpiroWeb.Models
 
         public List<string> Insights { get; set; }
 
+        // Bought ("bought" list) metrics
+        public int TotalBoughtEvents { get; set; }
+        public double TotalBoughtQuantity { get; set; }
+
         // Chart data
         public List<ConsumptionDateChartPoint> ConsumptionPerMonth { get; set; }
+        public List<ConsumptionDateChartPoint> BoughtPerMonth { get; set; }
         public List<ConsumptionChartPoint> ConsumptionByDayOfWeek { get; set; }
         public List<ConsumptionChartPoint> TopProductsChart { get; set; }
 
@@ -91,6 +99,7 @@ namespace SpiroWeb.Models
 
     public class ConsumptionEventRow
     {
+        public string ListName { get; set; }
         public DateTime InsertDate { get; set; }
         public int? Quantity { get; set; }
         public decimal? QuantityWeight { get; set; }
@@ -118,6 +127,11 @@ namespace SpiroWeb.Models
         public DateTime? LastConsumedDate { get; set; }
         public string BusiestDayOfWeek { get; set; }
 
+        // Buying behaviour ("bought" list)
+        public int TimesBought { get; set; }
+        public double TotalBoughtQuantity { get; set; }
+        public DateTime? LastBoughtDate { get; set; }
+
         // Consumption speed
         public double? AvgDaysBetweenConsumptions { get; set; }
         public double? MedianDaysBetweenConsumptions { get; set; }
@@ -139,6 +153,7 @@ namespace SpiroWeb.Models
 
         // Chart data
         public List<ConsumptionDateChartPoint> ConsumptionEvents { get; set; }
+        public List<ConsumptionDateChartPoint> BoughtEvents { get; set; }
         public List<ConsumptionDateChartPoint> IntervalSeries { get; set; }
         public List<ProductPricePoint> PriceHistory { get; set; }
         public List<StoreCurrentPrice> StorePrices { get; set; }
