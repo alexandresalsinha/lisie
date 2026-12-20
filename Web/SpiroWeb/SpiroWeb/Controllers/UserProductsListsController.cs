@@ -273,7 +273,7 @@ namespace SpiroWeb.Controllers
 
         // GET: UserProductsLists/ConsumptionDashboard?userId=xxx&page=1&dateStart=2026-01-01&dateEnd=2026-12-31
         [Authorize]
-        public ActionResult ConsumptionDashboard(string userId, string dateStart = "", string dateEnd = "", int page = 1, int pageSize = 20)
+        public ActionResult ConsumptionDashboard(string userId, string dateStart = "", string dateEnd = "", string orderBy = "", int page = 1, int pageSize = 20)
         {
             if (string.IsNullOrEmpty(userId))
             {
@@ -290,6 +290,7 @@ namespace SpiroWeb.Controllers
                 UserId = userId,
                 DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
                 DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
+                OrderBy = orderBy,
                 Insights = new List<string>(),
                 ConsumptionPerMonth = new List<ConsumptionDateChartPoint>(),
                 ConsumptionByDayOfWeek = new List<ConsumptionChartPoint>(),
@@ -377,6 +378,15 @@ namespace SpiroWeb.Controllers
             if (model.EstimatedTotalSpend.HasValue)
             {
                 model.Insights.Add(string.Format("Estimated total spend at current prices: {0:0.00}€.", model.EstimatedTotalSpend));
+            }
+
+            // Default order is most consumed (set in BuildConsumedProductSummaries); "recent" lists by latest consumption first
+            if (string.Equals(orderBy, "recent", StringComparison.OrdinalIgnoreCase))
+            {
+                grouped = grouped
+                    .OrderByDescending(p => p.LastConsumedDate)
+                    .ThenByDescending(p => p.TotalQuantity)
+                    .ToList();
             }
 
             model.MostConsumedProducts = grouped.ToPagedList(page, pageSize);

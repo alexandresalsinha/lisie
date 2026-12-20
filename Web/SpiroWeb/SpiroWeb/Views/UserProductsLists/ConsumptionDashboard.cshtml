@@ -4,6 +4,8 @@
     ViewBag.Title = "Consumption Dashboard";
     string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
     string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
+    bool orderedByRecent = string.Equals(Model.OrderBy, "recent", StringComparison.OrdinalIgnoreCase);
+    string currentOrderBy = orderedByRecent ? "recent" : null;
 }
 
 <style>
@@ -183,16 +185,34 @@
         </div>
 
         <h3>Most consumed products</h3>
+        <p style="color:#52514e">
+            Order by:
+            @if (orderedByRecent)
+            {
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">Most consumed</a>
+                <strong> &middot; Most recent consumption</strong>
+            }
+            else
+            {
+                <strong>Most consumed</strong>
+                <span> &middot; </span>
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent" })">Most recent consumption</a>
+            }
+        </p>
         <table class="table">
             <tr>
                 <th></th>
                 <th style="text-align: center;">Product</th>
                 <th style="text-align: center;">Brand</th>
                 <th style="text-align: center;">Category</th>
-                <th style="text-align: center;">Total consumed</th>
+                <th style="text-align: center;">
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">Total consumed</a>@(orderedByRecent ? "" : " ▼")
+                </th>
                 <th style="text-align: center;">Times consumed</th>
                 <th style="text-align: center;">First consumed</th>
-                <th style="text-align: center;">Last consumed</th>
+                <th style="text-align: center;">
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent" })">Last consumed</a>@(orderedByRecent ? " ▼" : "")
+                </th>
                 <th style="text-align: center;">Current price</th>
                 <th style="text-align: center;">Est. spend</th>
             </tr>
@@ -221,7 +241,7 @@
             }
         </table>
 
-        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd }))
+        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = currentOrderBy }))
     }
 </div>
 
