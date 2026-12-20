@@ -16,6 +16,23 @@ namespace SpiroWeb.Models
         public double Value { get; set; }
     }
 
+    // Lightweight projection of a UserProductsListHistory row + product info.
+    // Used instead of loading full entities so the Products.Picture blob is never transferred.
+    public class ConsumedHistoryRow
+    {
+        public int? ProductId { get; set; }
+        public string ProductName { get; set; }
+        public string Brand { get; set; }
+        public string Category { get; set; }
+        public string Weight { get; set; }
+        public string Barcode { get; set; }
+        public DateTime? ProductCreatedDate { get; set; }
+        public double? Price { get; set; }
+        public int? Quantity { get; set; }
+        public decimal? QuantityWeight { get; set; }
+        public DateTime InsertDate { get; set; }
+    }
+
     public class ConsumedProductSummary
     {
         public int? ProductId { get; set; }
@@ -125,7 +142,8 @@ namespace SpiroWeb.Models
         public List<ProductPricePoint> PriceHistory { get; set; }
         public List<StoreCurrentPrice> StorePrices { get; set; }
 
-        // Consumption history of this product for this user (paginated, newest first)
+        // All products consumed by the user (paginated)
+        // Consumption events of this product for this user (paginated, newest first)
         public IPagedList<ConsumptionEventRow> ConsumptionHistory { get; set; }
     }
 }

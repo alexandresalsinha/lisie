@@ -15,6 +15,12 @@ namespace SpiroWeb.Controllers
     {
         private SpiroStockManagementEntities db = new SpiroStockManagementEntities();
 
+        public UserProductsListsController()
+        {
+            // Remote/production SQL is slower than localhost; the default command timeout is 30s
+            db.Database.CommandTimeout = 120;
+        }
+
         // GET: UserProductsLists
         [Authorize]
         public ActionResult Index()
@@ -194,6 +200,77 @@ namespace SpiroWeb.Controllers
             }
         }
 
+        // "Consumed" history rows of a user within an optional date range (and optionally of a single product),
+        // projected without the Products.Picture blob so remote databases don't time out
+        private List<ConsumedHistoryRow> GetConsumedHistoryRows(string userId, DateTime? rangeStart, DateTime? rangeEnd, int? productId = null, string productName = null)
+        {
+            var query = db.UserProductsListHistory
+                .Where(c => c.UserId == userId && c.ListName == "consumed");
+            if (productId != null)
+            {
+                query = query.Where(c => c.ProductId == productId);
+            }
+            else if (!string.IsNullOrEmpty(productName))
+            {
+                query = query.Where(c => c.ProductId == null && c.ProductName == productName);
+            }
+            if (rangeStart.HasValue)
+            {
+                DateTime _s = rangeStart.Value;
+                query = query.Where(c => c.InsertDate >= _s);
+            }
+            if (rangeEnd.HasValue)
+            {
+                DateTime _e = rangeEnd.Value;
+                query = query.Where(c => c.InsertDate <= _e);
+            }
+            return query
+                .OrderBy(c => c.InsertDate)
+                .Select(c => new ConsumedHistoryRow
+                {
+                    ProductId = c.ProductId,
+                    ProductName = c.Products != null ? c.Products.Name : c.ProductName,
+                    Brand = c.Products != null ? c.Products.Brand : null,
+                    Category = c.Products != null ? c.Products.CategoryString : null,
+                    Weight = c.Products != null ? c.Products.Weight : null,
+                    Barcode = c.Products != null ? c.Products.Barcode : null,
+                    ProductCreatedDate = c.Products != null ? c.Products.InsertDate : null,
+                    Price = c.Products != null ? c.Products.Price : null,
+                    Quantity = c.Quantity,
+                    QuantityWeight = c.QuantityWeight,
+                    InsertDate = c.InsertDate
+                })
+                .ToList();
+        }
+
+        // Groups consumption history rows per product (free-text entries without a ProductId are grouped by name), most consumed first
+        private static List<ConsumedProductSummary> BuildConsumedProductSummaries(List<ConsumedHistoryRow> history)
+        {
+            return history
+                .GroupBy(c => c.ProductId.HasValue ? "id:" + c.ProductId.Value : "name:" + (c.ProductName ?? string.Empty).ToLower())
+                .Select(g =>
+                {
+                    var first = g.First();
+                    double totalQty = g.Sum(c => (double)(c.Quantity ?? 1));
+                    return new ConsumedProductSummary
+                    {
+                        ProductId = first.ProductId,
+                        ProductName = first.ProductName,
+                        Brand = first.Brand,
+                        Category = first.Category,
+                        TotalQuantity = totalQty,
+                        TimesConsumed = g.Count(),
+                        FirstConsumedDate = g.Min(c => c.InsertDate),
+                        LastConsumedDate = g.Max(c => c.InsertDate),
+                        CurrentPrice = first.Price,
+                        EstimatedSpend = first.Price.HasValue ? (double?)Math.Round(first.Price.Value * totalQty, 2) : null
+                    };
+                })
+                .OrderByDescending(p => p.TotalQuantity)
+                .ThenByDescending(p => p.TimesConsumed)
+                .ToList();
+        }
+
         // GET: UserProductsLists/ConsumptionDashboard?userId=xxx&page=1&dateStart=2026-01-01&dateEnd=2026-12-31
         [Authorize]
         public ActionResult ConsumptionDashboard(string userId, string dateStart = "", string dateEnd = "", int page = 1, int pageSize = 20)
@@ -206,20 +283,7 @@ namespace SpiroWeb.Controllers
             DateTime? _rangeStart, _rangeEnd;
             ParseDateRange(dateStart, dateEnd, out _rangeStart, out _rangeEnd);
 
-            var historyQuery = db.UserProductsListHistory.Include("Products")
-                .Where(c => c.UserId == userId && c.ListName == "consumed");
-            if (_rangeStart.HasValue)
-            {
-                DateTime _s = _rangeStart.Value;
-                historyQuery = historyQuery.Where(c => c.InsertDate >= _s);
-            }
-            if (_rangeEnd.HasValue)
-            {
-                DateTime _e = _rangeEnd.Value;
-                historyQuery = historyQuery.Where(c => c.InsertDate <= _e);
-            }
-
-            var history = historyQuery.OrderBy(c => c.InsertDate).ToList();
+            var history = GetConsumedHistoryRows(userId, _rangeStart, _rangeEnd);
 
             var model = new ConsumptionDashboardViewModel
             {
@@ -239,30 +303,7 @@ namespace SpiroWeb.Controllers
             }
 
             // Grouped per product (free-text entries without a ProductId are grouped by name)
-            var grouped = history
-                .GroupBy(c => c.ProductId.HasValue ? "id:" + c.ProductId.Value : "name:" + (c.ProductName ?? string.Empty).ToLower())
-                .Select(g =>
-                {
-                    var first = g.First();
-                    var product = first.Products;
-                    double totalQty = g.Sum(c => (double)(c.Quantity ?? 1));
-                    return new ConsumedProductSummary
-                    {
-                        ProductId = first.ProductId,
-                        ProductName = product != null ? product.Name : first.ProductName,
-                        Brand = product != null ? product.Brand : null,
-                        Category = product != null ? product.CategoryString : null,
-                        TotalQuantity = totalQty,
-                        TimesConsumed = g.Count(),
-                        FirstConsumedDate = g.Min(c => c.InsertDate),
-                        LastConsumedDate = g.Max(c => c.InsertDate),
-                        CurrentPrice = product != null ? product.Price : null,
-                        EstimatedSpend = (product != null && product.Price.HasValue) ? (double?)Math.Round(product.Price.Value * totalQty, 2) : null
-                    };
-                })
-                .OrderByDescending(p => p.TotalQuantity)
-                .ThenByDescending(p => p.TimesConsumed)
-                .ToList();
+            var grouped = BuildConsumedProductSummaries(history);
 
             // Metrics
             model.TotalEvents = history.Count;
@@ -355,21 +396,8 @@ namespace SpiroWeb.Controllers
             DateTime? _rangeStart, _rangeEnd;
             ParseDateRange(dateStart, dateEnd, out _rangeStart, out _rangeEnd);
 
-            var eventsQuery = db.UserProductsListHistory.Include("Products")
-                .Where(c => c.UserId == userId && c.ListName == "consumed" &&
-                    (productId != null ? c.ProductId == productId : (c.ProductId == null && c.ProductName == productName)));
-            if (_rangeStart.HasValue)
-            {
-                DateTime _s = _rangeStart.Value;
-                eventsQuery = eventsQuery.Where(c => c.InsertDate >= _s);
-            }
-            if (_rangeEnd.HasValue)
-            {
-                DateTime _e = _rangeEnd.Value;
-                eventsQuery = eventsQuery.Where(c => c.InsertDate <= _e);
-            }
-
-            var events = eventsQuery.OrderBy(c => c.InsertDate).ToList();
+            // Consumption events of this product only
+            var events = GetConsumedHistoryRows(userId, _rangeStart, _rangeEnd, productId, productName);
 
             if (events.Count == 0)
             {
@@ -379,19 +407,32 @@ namespace SpiroWeb.Controllers
                 }
 
                 // Nothing in the filtered range: render an empty state so the filter can be cleared
-                var _filteredOutProduct = productId.HasValue ? db.Products.Find(productId.Value) : null;
+                var _filteredOutProduct = productId.HasValue
+                    ? db.Products.Where(p => p.Id == productId.Value)
+                        .Select(p => new ConsumedHistoryRow
+                        {
+                            ProductId = p.Id,
+                            ProductName = p.Name,
+                            Brand = p.Brand,
+                            Category = p.CategoryString,
+                            Weight = p.Weight,
+                            Barcode = p.Barcode,
+                            ProductCreatedDate = p.InsertDate,
+                            Price = p.Price
+                        }).FirstOrDefault()
+                    : null;
                 return View(new ProductConsumptionDetailViewModel
                 {
                     UserId = userId,
                     DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
                     DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
                     ProductId = productId,
-                    ProductName = _filteredOutProduct != null ? _filteredOutProduct.Name : productName,
+                    ProductName = _filteredOutProduct != null ? _filteredOutProduct.ProductName : productName,
                     Brand = _filteredOutProduct != null ? _filteredOutProduct.Brand : null,
-                    Category = _filteredOutProduct != null ? _filteredOutProduct.CategoryString : null,
+                    Category = _filteredOutProduct != null ? _filteredOutProduct.Category : null,
                     Weight = _filteredOutProduct != null ? _filteredOutProduct.Weight : null,
                     Barcode = _filteredOutProduct != null ? _filteredOutProduct.Barcode : null,
-                    ProductCreatedDate = _filteredOutProduct != null ? _filteredOutProduct.InsertDate : null,
+                    ProductCreatedDate = _filteredOutProduct != null ? _filteredOutProduct.ProductCreatedDate : null,
                     CurrentPrice = _filteredOutProduct != null ? _filteredOutProduct.Price : null,
                     Insights = new List<string>(),
                     ConsumptionEvents = new List<ConsumptionDateChartPoint>(),
@@ -402,7 +443,7 @@ namespace SpiroWeb.Controllers
                 });
             }
 
-            var product = events.Select(c => c.Products).FirstOrDefault(p => p != null);
+            var productRow = events.FirstOrDefault(c => c.ProductId != null);
 
             var model = new ProductConsumptionDetailViewModel
             {
@@ -410,19 +451,33 @@ namespace SpiroWeb.Controllers
                 DateStart = _rangeStart.HasValue ? _rangeStart.Value.ToString("dd-MM-yyyy") : "",
                 DateEnd = _rangeEnd.HasValue ? _rangeEnd.Value.ToString("dd-MM-yyyy") : "",
                 ProductId = productId,
-                ProductName = product != null ? product.Name : (events.First().ProductName ?? productName),
-                Brand = product != null ? product.Brand : null,
-                Category = product != null ? product.CategoryString : null,
-                Weight = product != null ? product.Weight : null,
-                Barcode = product != null ? product.Barcode : null,
-                ProductCreatedDate = product != null ? product.InsertDate : null,
-                CurrentPrice = product != null ? product.Price : null,
+                ProductName = productRow != null ? productRow.ProductName : (events.First().ProductName ?? productName),
+                Brand = productRow != null ? productRow.Brand : null,
+                Category = productRow != null ? productRow.Category : null,
+                Weight = productRow != null ? productRow.Weight : null,
+                Barcode = productRow != null ? productRow.Barcode : null,
+                ProductCreatedDate = productRow != null ? productRow.ProductCreatedDate : null,
+                CurrentPrice = productRow != null ? productRow.Price : null,
                 Insights = new List<string>(),
                 ConsumptionEvents = new List<ConsumptionDateChartPoint>(),
                 IntervalSeries = new List<ConsumptionDateChartPoint>(),
                 PriceHistory = new List<ProductPricePoint>(),
                 StorePrices = new List<StoreCurrentPrice>()
             };
+
+            // Consumption history list of this product (paginated, newest first)
+            var _eventRows = new List<ConsumptionEventRow>();
+            for (int i = 0; i < events.Count; i++)
+            {
+                _eventRows.Add(new ConsumptionEventRow
+                {
+                    InsertDate = events[i].InsertDate,
+                    Quantity = events[i].Quantity,
+                    QuantityWeight = events[i].QuantityWeight,
+                    DaysSincePrevious = i > 0 ? (double?)Math.Round((events[i].InsertDate - events[i - 1].InsertDate).TotalDays, 1) : null
+                });
+            }
+            model.ConsumptionHistory = _eventRows.OrderByDescending(r => r.InsertDate).ToPagedList(page, pageSize);
 
             // Consumption behaviour
             model.TimesConsumed = events.Count;
@@ -453,20 +508,6 @@ namespace SpiroWeb.Controllers
                     Value = Math.Round(_gapDays, 2)
                 });
             }
-
-            // Consumption history list of this product (paginated, newest first)
-            var _eventRows = new List<ConsumptionEventRow>();
-            for (int i = 0; i < events.Count; i++)
-            {
-                _eventRows.Add(new ConsumptionEventRow
-                {
-                    InsertDate = events[i].InsertDate,
-                    Quantity = events[i].Quantity,
-                    QuantityWeight = events[i].QuantityWeight,
-                    DaysSincePrevious = i > 0 ? (double?)Math.Round((events[i].InsertDate - events[i - 1].InsertDate).TotalDays, 1) : null
-                });
-            }
-            model.ConsumptionHistory = _eventRows.OrderByDescending(r => r.InsertDate).ToPagedList(page, pageSize);
 
             if (_gaps.Count > 0)
             {
@@ -531,9 +572,9 @@ namespace SpiroWeb.Controllers
                 }).ToList();
 
                 var _allPrices = _priceUpdates.Select(p => p.NewPrice).Concat(_priceUpdates.Select(p => p.OldPrice)).ToList();
-                if (product != null && product.Price.HasValue)
+                if (productRow != null && productRow.Price.HasValue)
                 {
-                    _allPrices.Add(product.Price.Value);
+                    _allPrices.Add(productRow.Price.Value);
                 }
                 if (_allPrices.Count > 0)
                 {
@@ -543,6 +584,7 @@ namespace SpiroWeb.Controllers
                 }
 
                 model.StorePrices = db.StoreProducts.Where(sp => sp.ProductId == productId.Value && sp.Price != null)
+                    .Select(sp => new { sp.StoreId, sp.Price, sp.LastSuccessfulUpdateDate, sp.UpdateDate })
                     .ToList()
                     .Select(sp => new StoreCurrentPrice
                     {
