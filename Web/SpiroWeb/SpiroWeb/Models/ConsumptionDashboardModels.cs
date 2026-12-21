@@ -65,6 +65,8 @@ namespace SpiroWeb.Models
         public DateTime? FirstConsumedDate { get; set; }
         public DateTime? LastConsumedDate { get; set; }
         public double? AvgItemsPerWeek { get; set; }
+        public double? AvgUnitsPerMonth { get; set; }
+        public double? AvgBoughtPerMonth { get; set; }
         public string BusiestDayOfWeek { get; set; }
         public string TopCategory { get; set; }
         public double? EstimatedTotalSpend { get; set; }
@@ -142,6 +144,8 @@ namespace SpiroWeb.Models
         public double? RecentAvgDaysBetween { get; set; }
         public string SpeedTrend { get; set; }
         public double? UnitsPerWeek { get; set; }
+        public double? AvgUnitsPerMonth { get; set; }
+        public double? AvgBoughtPerMonth { get; set; }
         public DateTime? NextExpectedConsumption { get; set; }
 
         // Price fluctuations

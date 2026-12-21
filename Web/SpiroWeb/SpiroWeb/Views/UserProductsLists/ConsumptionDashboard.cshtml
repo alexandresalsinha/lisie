@@ -154,6 +154,14 @@
                 <div class="stat-label">Avg units / week</div>
             </div>
             <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgUnitsPerMonth.HasValue ? Model.AvgUnitsPerMonth.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg units / month</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgBoughtPerMonth.HasValue ? Model.AvgBoughtPerMonth.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg bought / month</div>
+            </div>
+            <div class="stat-tile">
                 <div class="stat-value">@Model.BusiestDayOfWeek</div>
                 <div class="stat-label">Busiest day</div>
             </div>
@@ -341,6 +349,21 @@
             addMonthlySeries("bought", "Bought", BOUGHT_COLOR);
             chartMonthly.legend = new am4charts.Legend();
             chartMonthly.legend.labels.template.fill = am4core.color("#52514e");
+        }
+        // Dashed line marking the average units consumed per month
+        var avgPerMonth = @(Model.AvgUnitsPerMonth.HasValue ? Model.AvgUnitsPerMonth.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "null");
+        if (avgPerMonth !== null) {
+            var avgRange = mValueAxis.axisRanges.create();
+            avgRange.value = avgPerMonth;
+            avgRange.grid.stroke = am4core.color("#898781");
+            avgRange.grid.strokeWidth = 2;
+            avgRange.grid.strokeDasharray = "4,4";
+            avgRange.grid.strokeOpacity = 1;
+            avgRange.label.text = "avg " + avgPerMonth + "/month";
+            avgRange.label.fill = am4core.color("#52514e");
+            avgRange.label.inside = true;
+            avgRange.label.align = "right";
+            avgRange.label.verticalCenter = "bottom";
         }
         chartMonthly.cursor = new am4charts.XYCursor();
         chartMonthly.cursor.lineY.disabled = true;

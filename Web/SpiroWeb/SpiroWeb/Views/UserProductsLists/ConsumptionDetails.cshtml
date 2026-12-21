@@ -196,6 +196,14 @@
             <div class="stat-label">Units / week</div>
         </div>
         <div class="stat-tile">
+            <div class="stat-value">@(Model.AvgUnitsPerMonth.HasValue ? Model.AvgUnitsPerMonth.Value.ToString("0.#") : "-")</div>
+            <div class="stat-label">Avg units / month</div>
+        </div>
+        <div class="stat-tile">
+            <div class="stat-value">@(Model.AvgBoughtPerMonth.HasValue ? Model.AvgBoughtPerMonth.Value.ToString("0.#") : "-")</div>
+            <div class="stat-label">Avg bought / month</div>
+        </div>
+        <div class="stat-tile">
             <div class="stat-value">@(string.IsNullOrEmpty(Model.SpeedTrend) ? "-" : Model.SpeedTrend)</div>
             <div class="stat-label">Consumption speed trend</div>
         </div>

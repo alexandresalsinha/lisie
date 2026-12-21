@@ -329,6 +329,11 @@ namespace SpiroWeb.Controllers
             // Bought metrics and chart
             model.TotalBoughtEvents = boughtRows.Count;
             model.TotalBoughtQuantity = boughtRows.Sum(c => (double)(c.Quantity ?? 1));
+            if (boughtRows.Count > 0)
+            {
+                double _boughtSpanDays = (boughtRows.Last().InsertDate - boughtRows.First().InsertDate).TotalDays;
+                model.AvgBoughtPerMonth = Math.Round(model.TotalBoughtQuantity / Math.Max(1.0, _boughtSpanDays / 30.44), 1);
+            }
             model.BoughtPerMonth = boughtRows
                 .GroupBy(c => new DateTime(c.InsertDate.Year, c.InsertDate.Month, 1))
                 .OrderBy(g => g.Key)
@@ -353,6 +358,7 @@ namespace SpiroWeb.Controllers
             {
                 model.AvgItemsPerWeek = Math.Round(model.TotalQuantity / (_spanDays / 7.0), 1);
             }
+            model.AvgUnitsPerMonth = Math.Round(model.TotalQuantity / Math.Max(1.0, _spanDays / 30.44), 1);
 
             var _byDayOfWeek = consumedRows.GroupBy(c => c.InsertDate.DayOfWeek).OrderByDescending(g => g.Count()).ToList();
             model.BusiestDayOfWeek = _byDayOfWeek.First().Key.ToString();
@@ -393,7 +399,7 @@ namespace SpiroWeb.Controllers
             model.Insights.Add(string.Format("Most consumption happens on {0} ({1} registered consumptions).", model.BusiestDayOfWeek, _byDayOfWeek.First().Count()));
             if (model.AvgItemsPerWeek.HasValue)
             {
-                model.Insights.Add(string.Format("Average consumption pace: {0:0.#} units per week since {1:dd-MM-yyyy}.", model.AvgItemsPerWeek, model.FirstConsumedDate));
+                model.Insights.Add(string.Format("Average consumption pace: {0:0.#} units per week ({1:0.#} per month) since {2:dd-MM-yyyy}.", model.AvgItemsPerWeek, model.AvgUnitsPerMonth, model.FirstConsumedDate));
             }
             if (!string.IsNullOrEmpty(model.TopCategory))
             {
@@ -550,6 +556,11 @@ namespace SpiroWeb.Controllers
             model.TimesBought = boughtEvents.Count;
             model.TotalBoughtQuantity = boughtEvents.Sum(c => (double)(c.Quantity ?? 1));
             model.LastBoughtDate = boughtEvents.Count > 0 ? (DateTime?)boughtEvents.Last().InsertDate : null;
+            if (boughtEvents.Count > 0)
+            {
+                double _boughtSpanDays = (boughtEvents.Last().InsertDate - boughtEvents.First().InsertDate).TotalDays;
+                model.AvgBoughtPerMonth = Math.Round(model.TotalBoughtQuantity / Math.Max(1.0, _boughtSpanDays / 30.44), 1);
+            }
             model.BoughtEvents = boughtEvents
                 .GroupBy(c => c.InsertDate.Date)
                 .OrderBy(g => g.Key)
@@ -567,6 +578,8 @@ namespace SpiroWeb.Controllers
                 model.AvgQuantityPerEvent = Math.Round(model.TotalQuantity / consumedEvents.Count, 2);
                 model.FirstConsumedDate = consumedEvents.First().InsertDate;
                 model.LastConsumedDate = consumedEvents.Last().InsertDate;
+                double _consumedSpanDays = (model.LastConsumedDate.Value - model.FirstConsumedDate.Value).TotalDays;
+                model.AvgUnitsPerMonth = Math.Round(model.TotalQuantity / Math.Max(1.0, _consumedSpanDays / 30.44), 1);
                 model.BusiestDayOfWeek = consumedEvents.GroupBy(c => c.InsertDate.DayOfWeek).OrderByDescending(g => g.Count()).First().Key.ToString();
 
                 model.ConsumptionEvents = consumedEvents
@@ -698,6 +711,10 @@ namespace SpiroWeb.Controllers
             if (model.TimesConsumed > 0)
             {
                 model.Insights.Add(string.Format("Consumed mostly on {0}, with an average of {1:0.##} units per consumption.", model.BusiestDayOfWeek, model.AvgQuantityPerEvent));
+            }
+            if (model.AvgUnitsPerMonth.HasValue)
+            {
+                model.Insights.Add(string.Format("Average consumption: {0:0.#} units per month.", model.AvgUnitsPerMonth));
             }
             if (model.TimesBought > 0)
             {
