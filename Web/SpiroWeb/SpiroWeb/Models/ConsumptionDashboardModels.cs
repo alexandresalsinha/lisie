@@ -56,6 +56,7 @@ namespace SpiroWeb.Models
         public string DateStart { get; set; }
         public string DateEnd { get; set; }
         public string OrderBy { get; set; }
+        public string TypeFilter { get; set; }
 
         // Metrics
         public int TotalEvents { get; set; }
@@ -111,6 +112,7 @@ namespace SpiroWeb.Models
         public string UserId { get; set; }
         public string DateStart { get; set; }
         public string DateEnd { get; set; }
+        public string TypeFilter { get; set; }
         public int? ProductId { get; set; }
         public string ProductName { get; set; }
         public string Brand { get; set; }

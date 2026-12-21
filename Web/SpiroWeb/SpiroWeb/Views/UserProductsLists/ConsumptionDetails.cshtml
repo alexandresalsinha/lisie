@@ -4,6 +4,7 @@
     ViewBag.Title = "Consumption Details - " + Model.ProductName;
     string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
     string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
+    string typeFilter = string.IsNullOrEmpty(Model.TypeFilter) ? null : Model.TypeFilter;
 }
 
 <style>
@@ -87,7 +88,8 @@
         font-weight: normal;
     }
 
-    .consumption-filter input {
+    .consumption-filter input,
+    .consumption-filter select {
         display: inline-block;
         width: 130px;
     }
@@ -111,7 +113,7 @@
 <div class="consumption-details">
 
     <p>
-        <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">
+        <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter })">
             <span class="glyphicon glyphicon-chevron-left"></span> Back to consumption dashboard
         </a>
     </p>
@@ -121,8 +123,14 @@
         <input type="text" id="filterDateStart" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateStart" />
         <label for="filterDateEnd">To</label>
         <input type="text" id="filterDateEnd" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateEnd" />
+        <label for="filterType">Type</label>
+        <select id="filterType" class="form-control">
+            <option value="" @(typeFilter == null ? "selected" : "")>All</option>
+            <option value="consumed" @(typeFilter == "consumed" ? "selected" : "")>Consumed</option>
+            <option value="bought" @(typeFilter == "bought" ? "selected" : "")>Bought</option>
+        </select>
         <button type="button" class="btn btn-default" onclick="applyDateFilter()">Apply</button>
-        @if (filterDateStart != null || filterDateEnd != null)
+        @if (filterDateStart != null || filterDateEnd != null || typeFilter != null)
         {
             <a href="@Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = Model.ProductId, productName = (Model.ProductId == null ? Model.ProductName : null) })">Clear filter</a>
         }
@@ -302,7 +310,7 @@
             }
         </table>
 
-        @Html.PagedListPager(Model.ConsumptionHistory, page => Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = Model.ProductId, productName = (Model.ProductId == null ? Model.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd, page }))
+        @Html.PagedListPager(Model.ConsumptionHistory, page => Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = Model.ProductId, productName = (Model.ProductId == null ? Model.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter, page }))
     }
 </div>
 
@@ -339,10 +347,13 @@
     });
     function applyDateFilter() {
         var params = new URLSearchParams(window.location.search);
+        params.set("page", "1");
         var s = document.getElementById("filterDateStart").value;
         var e = document.getElementById("filterDateEnd").value;
+        var t = document.getElementById("filterType").value;
         if (s) params.set("dateStart", s); else params.delete("dateStart");
         if (e) params.set("dateEnd", e); else params.delete("dateEnd");
+        if (t) params.set("type", t); else params.delete("type");
         window.location.search = params.toString();
     }
 

@@ -6,6 +6,7 @@
     string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
     bool orderedByRecent = string.Equals(Model.OrderBy, "recent", StringComparison.OrdinalIgnoreCase);
     string currentOrderBy = orderedByRecent ? "recent" : null;
+    string typeFilter = string.IsNullOrEmpty(Model.TypeFilter) ? null : Model.TypeFilter;
 }
 
 <style>
@@ -89,7 +90,8 @@
         font-weight: normal;
     }
 
-    .consumption-filter input {
+    .consumption-filter input,
+    .consumption-filter select {
         display: inline-block;
         width: 130px;
     }
@@ -111,8 +113,14 @@
         <input type="text" id="filterDateStart" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateStart" />
         <label for="filterDateEnd">To</label>
         <input type="text" id="filterDateEnd" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateEnd" />
+        <label for="filterType">Type</label>
+        <select id="filterType" class="form-control">
+            <option value="" @(typeFilter == null ? "selected" : "")>All</option>
+            <option value="consumed" @(typeFilter == "consumed" ? "selected" : "")>Consumed</option>
+            <option value="bought" @(typeFilter == "bought" ? "selected" : "")>Bought</option>
+        </select>
         <button type="button" class="btn btn-default" onclick="applyDateFilter()">Apply</button>
-        @if (filterDateStart != null || filterDateEnd != null)
+        @if (filterDateStart != null || filterDateEnd != null || typeFilter != null)
         {
             <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId })">Clear filter</a>
         }
@@ -193,14 +201,14 @@
             Order by:
             @if (orderedByRecent)
             {
-                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">Most consumed</a>
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter })">Most consumed</a>
                 <strong> &middot; Most recent consumption</strong>
             }
             else
             {
                 <strong>Most consumed</strong>
                 <span> &middot; </span>
-                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent" })">Most recent consumption</a>
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent", type = typeFilter })">Most recent consumption</a>
             }
         </p>
         <table class="table">
@@ -210,20 +218,20 @@
                 <th style="text-align: center;">Brand</th>
                 <th style="text-align: center;">Category</th>
                 <th style="text-align: center;">
-                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd })">Total consumed</a>@(orderedByRecent ? "" : " ▼")
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter })">Total consumed</a>@(orderedByRecent ? "" : " ▼")
                 </th>
                 <th style="text-align: center;">Times consumed</th>
                 <th style="text-align: center;">Total bought</th>
                 <th style="text-align: center;">First consumed</th>
                 <th style="text-align: center;">
-                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent" })">Last consumed</a>@(orderedByRecent ? " ▼" : "")
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent", type = typeFilter })">Last consumed</a>@(orderedByRecent ? " ▼" : "")
                 </th>
                 <th style="text-align: center;">Current price</th>
                 <th style="text-align: center;">Est. spend</th>
             </tr>
             @foreach (var item in Model.MostConsumedProducts)
             {
-                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd });
+                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter });
                 <tr style="cursor:pointer" onclick="window.location='@detailsUrl'">
                     <td style="text-align: center; vertical-align: middle;">
                         @if (item.ProductId != null)
@@ -247,7 +255,7 @@
             }
         </table>
 
-        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = currentOrderBy }))
+        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = currentOrderBy, type = typeFilter }))
     }
 </div>
 
@@ -261,8 +269,10 @@
         params.set("page", "1");
         var s = document.getElementById("filterDateStart").value;
         var e = document.getElementById("filterDateEnd").value;
+        var t = document.getElementById("filterType").value;
         if (s) params.set("dateStart", s); else params.delete("dateStart");
         if (e) params.set("dateEnd", e); else params.delete("dateEnd");
+        if (t) params.set("type", t); else params.delete("type");
         window.location.search = params.toString();
     }
 </script>
