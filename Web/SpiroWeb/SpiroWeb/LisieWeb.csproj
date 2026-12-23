@@ -408,6 +408,7 @@
     <Compile Include="Models\PingoDoceProductMetadata.cs" />
     <Compile Include="Models\OnlineSearchResults.cs" />
     <Compile Include="Models\PingoDoceSearchResults.cs" />
+    <Compile Include="Models\ProductPriceHistoryModel.cs" />
     <Compile Include="Models\ProductsAutoCompleteModel.cs" />
     <Compile Include="Models\ProductPriceUpdatesModel.cs" />
     <Compile Include="Models\StoreProductsUpdateViewModel.cs" />
