@@ -1,0 +1,418 @@
+﻿@model SpiroWeb.Models.ConsumptionDashboardViewModel
+@using PagedList.Mvc;
+@{
+    ViewBag.Title = "Consumption Dashboard";
+    string filterDateStart = string.IsNullOrEmpty(Model.DateStart) ? null : Model.DateStart;
+    string filterDateEnd = string.IsNullOrEmpty(Model.DateEnd) ? null : Model.DateEnd;
+    bool orderedByRecent = string.Equals(Model.OrderBy, "recent", StringComparison.OrdinalIgnoreCase);
+    string currentOrderBy = orderedByRecent ? "recent" : null;
+    string typeFilter = string.IsNullOrEmpty(Model.TypeFilter) ? null : Model.TypeFilter;
+}
+
+<style>
+    .consumption-dashboard .stat-tiles {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 20px -8px 10px -8px;
+    }
+
+    .consumption-dashboard .stat-tile {
+        flex: 1 1 150px;
+        margin: 8px;
+        padding: 14px 16px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+    }
+
+    .consumption-dashboard .stat-tile .stat-value {
+        font-size: 1.9em;
+        color: #0b0b0b;
+        line-height: 1.2;
+    }
+
+    .consumption-dashboard .stat-tile .stat-label {
+        color: #52514e;
+        font-size: 0.95em;
+        margin-top: 2px;
+    }
+
+    .consumption-dashboard .insights {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-dashboard .insights h4 {
+        margin-top: 0;
+    }
+
+    .consumption-dashboard .insights li {
+        margin-bottom: 4px;
+        color: #0b0b0b;
+    }
+
+    .consumption-dashboard .chart-box {
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 25px;
+    }
+
+    .consumption-dashboard .chart-box h4 {
+        margin: 5px 5px 0 5px;
+        color: #0b0b0b;
+    }
+
+    .consumption-dashboard .chart {
+        width: 100%;
+        height: 320px;
+    }
+
+    .consumption-filter {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #fcfcfb;
+        border: 1px solid rgba(11,11,11,0.10);
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 12px 0;
+    }
+
+    .consumption-filter label {
+        margin: 0;
+        color: #52514e;
+        font-weight: normal;
+    }
+
+    .consumption-filter input,
+    .consumption-filter select {
+        display: inline-block;
+        width: 130px;
+    }
+</style>
+
+<div class="consumption-dashboard">
+
+    <h2>Consumption Dashboard</h2>
+    <p style="color:#52514e">
+        User: <a href="@Url.Action("Details", "Users", new { id = Model.UserId })">@Model.UserId</a>
+        @if (Model.FirstConsumedDate.HasValue)
+        {
+            <span> &middot; consumption history from @Model.FirstConsumedDate.Value.ToString("dd-MM-yyyy") to @Model.LastConsumedDate.Value.ToString("dd-MM-yyyy")</span>
+        }
+    </p>
+
+    <div class="consumption-filter">
+        <label for="filterDateStart">From</label>
+        <input type="text" id="filterDateStart" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateStart" />
+        <label for="filterDateEnd">To</label>
+        <input type="text" id="filterDateEnd" class="form-control" placeholder="dd-mm-yyyy" value="@Model.DateEnd" />
+        <label for="filterType">Type</label>
+        <select id="filterType" class="form-control">
+            <option value="" @(typeFilter == null ? "selected" : "")>All</option>
+            <option value="consumed" @(typeFilter == "consumed" ? "selected" : "")>Consumed</option>
+            <option value="bought" @(typeFilter == "bought" ? "selected" : "")>Bought</option>
+        </select>
+        <button type="button" class="btn btn-default" onclick="applyDateFilter()">Apply</button>
+        @if (filterDateStart != null || filterDateEnd != null || typeFilter != null)
+        {
+            <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId })">Clear filter</a>
+        }
+    </div>
+
+    @if (Model.TotalEvents == 0 && Model.TotalBoughtEvents == 0)
+    {
+        <div class="alert alert-info">No consumption or purchase history found for this user@(filterDateStart != null || filterDateEnd != null ? " in the selected date range" : "").</div>
+    }
+    else
+    {
+        <div class="stat-tiles">
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalQuantity.ToString("0.#")</div>
+                <div class="stat-label">Units consumed</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalEvents</div>
+                <div class="stat-label">Consumption events</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.TotalBoughtQuantity.ToString("0.#")</div>
+                <div class="stat-label">Units bought (@Model.TotalBoughtEvents purchases)</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.DistinctProducts</div>
+                <div class="stat-label">Distinct products</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgItemsPerWeek.HasValue ? Model.AvgItemsPerWeek.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg units / week</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgUnitsPerMonth.HasValue ? Model.AvgUnitsPerMonth.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg units / month</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.AvgBoughtPerMonth.HasValue ? Model.AvgBoughtPerMonth.Value.ToString("0.#") : "-")</div>
+                <div class="stat-label">Avg bought / month</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@Model.BusiestDayOfWeek</div>
+                <div class="stat-label">Busiest day</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-value">@(Model.EstimatedTotalSpend.HasValue ? Model.EstimatedTotalSpend.Value.ToString("0.00") + "€" : "-")</div>
+                <div class="stat-label">Est. total spend</div>
+            </div>
+        </div>
+
+        if (Model.Insights.Count > 0)
+        {
+            <div class="insights">
+                <h4><span class="glyphicon glyphicon-stats"></span> Insights</h4>
+                <ul>
+                    @foreach (var insight in Model.Insights)
+                    {
+                        <li>@insight</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="chart-box">
+            <h4>Units consumed and bought per month</h4>
+            <div class="chart" id="chartMonthly"></div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-box">
+                    <h4>Consumption by day of week</h4>
+                    <div class="chart" id="chartDayOfWeek"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-box">
+                    <h4>Top 10 most consumed products</h4>
+                    <div class="chart" id="chartTopProducts"></div>
+                </div>
+            </div>
+        </div>
+
+        <h3>Most consumed products</h3>
+        <p style="color:#52514e">
+            Order by:
+            @if (orderedByRecent)
+            {
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter })">Most consumed</a>
+                <strong> &middot; Most recent consumption</strong>
+            }
+            else
+            {
+                <strong>Most consumed</strong>
+                <span> &middot; </span>
+                <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent", type = typeFilter })">Most recent consumption</a>
+            }
+        </p>
+        <table class="table">
+            <tr>
+                <th></th>
+                <th style="text-align: center;">Product</th>
+                <th style="text-align: center;">Brand</th>
+                <th style="text-align: center;">Category</th>
+                <th style="text-align: center;">
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter })">Total consumed</a>@(orderedByRecent ? "" : " ▼")
+                </th>
+                <th style="text-align: center;">Times consumed</th>
+                <th style="text-align: center;">Total bought</th>
+                <th style="text-align: center;">First consumed</th>
+                <th style="text-align: center;">
+                    <a href="@Url.Action("ConsumptionDashboard", new { userId = Model.UserId, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = "recent", type = typeFilter })">Last consumed</a>@(orderedByRecent ? " ▼" : "")
+                </th>
+                <th style="text-align: center;">Current price</th>
+                <th style="text-align: center;">Est. spend</th>
+            </tr>
+            @foreach (var item in Model.MostConsumedProducts)
+            {
+                var detailsUrl = Url.Action("ConsumptionDetails", new { userId = Model.UserId, productId = item.ProductId, productName = (item.ProductId == null ? item.ProductName : null), dateStart = filterDateStart, dateEnd = filterDateEnd, type = typeFilter });
+                <tr style="cursor:pointer" onclick="window.location='@detailsUrl'">
+                    <td style="text-align: center; vertical-align: middle;">
+                        @if (item.ProductId != null)
+                        {
+                            <img style="width:70px" src="~/Handlers/GetProductImage.ashx?productId=@item.ProductId" />
+                        }
+                    </td>
+                    <td style="text-align: center; vertical-align: middle;">
+                        <a href="@detailsUrl" target="_blank" rel="noopener" onclick="event.stopPropagation()">@item.ProductName</a>
+                    </td>
+                    <td style="text-align: center; vertical-align: middle;">@item.Brand</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.Category</td>
+                    <td style="text-align: center; vertical-align: middle;"><strong>@item.TotalQuantity.ToString("0.#")</strong></td>
+                    <td style="text-align: center; vertical-align: middle;">@item.TimesConsumed</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.TimesBought > 0 ? item.TotalBoughtQuantity.ToString("0.#") : "-")</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.FirstConsumedDate.ToString("dd-MM-yyyy")</td>
+                    <td style="text-align: center; vertical-align: middle;">@item.LastConsumedDate.ToString("dd-MM-yyyy")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.CurrentPrice.HasValue ? item.CurrentPrice.Value.ToString("0.00") + "€" : "-")</td>
+                    <td style="text-align: center; vertical-align: middle;">@(item.EstimatedSpend.HasValue ? item.EstimatedSpend.Value.ToString("0.00") + "€" : "-")</td>
+                </tr>
+            }
+        </table>
+
+        @Html.PagedListPager(Model.MostConsumedProducts, page => Url.Action("ConsumptionDashboard", new { userId = Model.UserId, page, dateStart = filterDateStart, dateEnd = filterDateEnd, orderBy = currentOrderBy, type = typeFilter }))
+    }
+</div>
+
+<script>
+    $(function () {
+        $("#filterDateStart").datepicker({ dateFormat: "dd-mm-yy" });
+        $("#filterDateEnd").datepicker({ dateFormat: "dd-mm-yy" });
+    });
+    function applyDateFilter() {
+        var params = new URLSearchParams(window.location.search);
+        params.set("page", "1");
+        var s = document.getElementById("filterDateStart").value;
+        var e = document.getElementById("filterDateEnd").value;
+        var t = document.getElementById("filterType").value;
+        if (s) params.set("dateStart", s); else params.delete("dateStart");
+        if (e) params.set("dateEnd", e); else params.delete("dateEnd");
+        if (t) params.set("type", t); else params.delete("type");
+        window.location.search = params.toString();
+    }
+</script>
+
+@if (Model.TotalEvents > 0 || Model.TotalBoughtEvents > 0)
+{
+    <script src="~/Scripts/core.js"></script>
+    <script src="~/Scripts/charts.js"></script>
+    <script>
+        var monthlyData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionPerMonth));
+        var boughtMonthlyData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.BoughtPerMonth));
+        var dayOfWeekData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ConsumptionByDayOfWeek));
+        var topProductsData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.TopProductsChart));
+
+        var SERIES_COLOR = "#2a78d6"; // units consumed
+        var BOUGHT_COLOR = "#008300"; // units bought
+        var INK_MUTED = "#898781";
+        var GRID_COLOR = "#e1e0d9";
+
+        function styleAxes(chart) {
+            chart.xAxes.each(function (axis) { styleAxis(axis); });
+            chart.yAxes.each(function (axis) { styleAxis(axis); });
+        }
+        function styleAxis(axis) {
+            axis.renderer.labels.template.fill = am4core.color(INK_MUTED);
+            axis.renderer.grid.template.stroke = am4core.color(GRID_COLOR);
+            axis.renderer.grid.template.strokeOpacity = 1;
+        }
+
+        // Units consumed and bought per month (merged rows: { date, consumed, bought })
+        var _monthMap = {};
+        monthlyData.forEach(function (p) { (_monthMap[p.Date] = _monthMap[p.Date] || {}).consumed = p.Value; });
+        boughtMonthlyData.forEach(function (p) { (_monthMap[p.Date] = _monthMap[p.Date] || {}).bought = p.Value; });
+
+        var chartMonthly = am4core.create("chartMonthly", am4charts.XYChart);
+        chartMonthly.data = Object.keys(_monthMap).sort().map(function (k) {
+            return { date: new Date(k), consumed: _monthMap[k].consumed || 0, bought: _monthMap[k].bought || 0 };
+        });
+        var mDateAxis = chartMonthly.xAxes.push(new am4charts.DateAxis());
+        mDateAxis.baseInterval = { timeUnit: "month", count: 1 };
+        // Extend the axis to the end of the current month, or of the filtered end date when a range is applied
+        var _filterEnd = "@Model.DateEnd"; // dd-MM-yyyy
+        var _axisEndBase = _filterEnd ? parseFilterDate(_filterEnd) : new Date();
+        mDateAxis.max = new Date(_axisEndBase.getFullYear(), _axisEndBase.getMonth() + 1, 1).getTime();
+        function parseFilterDate(s) {
+            var p = s.split("-");
+            return new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+        }
+        var mValueAxis = chartMonthly.yAxes.push(new am4charts.ValueAxis());
+        mValueAxis.min = 0;
+
+        function addMonthlySeries(field, name, color) {
+            var s = chartMonthly.series.push(new am4charts.ColumnSeries());
+            s.dataFields.dateX = "date";
+            s.dataFields.valueY = field;
+            s.name = name;
+            s.columns.template.fill = am4core.color(color);
+            s.columns.template.strokeOpacity = 0;
+            s.columns.template.column.cornerRadiusTopLeft = 4;
+            s.columns.template.column.cornerRadiusTopRight = 4;
+            s.tooltipText = name + " — {dateX.formatDate('MMM yyyy')}: [bold]{valueY}[/] units";
+            return s;
+        }
+        addMonthlySeries("consumed", "Consumed", SERIES_COLOR);
+        if (boughtMonthlyData.length > 0) {
+            addMonthlySeries("bought", "Bought", BOUGHT_COLOR);
+            chartMonthly.legend = new am4charts.Legend();
+            chartMonthly.legend.labels.template.fill = am4core.color("#52514e");
+        }
+        // Dashed line marking the average units consumed per month
+        var avgPerMonth = @(Model.AvgUnitsPerMonth.HasValue ? Model.AvgUnitsPerMonth.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "null");
+        if (avgPerMonth !== null) {
+            var avgRange = mValueAxis.axisRanges.create();
+            avgRange.value = avgPerMonth;
+            avgRange.grid.stroke = am4core.color("#898781");
+            avgRange.grid.strokeWidth = 2;
+            avgRange.grid.strokeDasharray = "4,4";
+            avgRange.grid.strokeOpacity = 1;
+            avgRange.label.text = "avg " + avgPerMonth + "/month";
+            avgRange.label.fill = am4core.color("#52514e");
+            avgRange.label.inside = true;
+            avgRange.label.align = "right";
+            avgRange.label.verticalCenter = "bottom";
+        }
+        chartMonthly.cursor = new am4charts.XYCursor();
+        chartMonthly.cursor.lineY.disabled = true;
+        styleAxes(chartMonthly);
+
+        // Consumption by day of week
+        var chartDow = am4core.create("chartDayOfWeek", am4charts.XYChart);
+        chartDow.data = dayOfWeekData.map(function (p) { return { label: p.Label, value: p.Value }; });
+        var dCatAxis = chartDow.xAxes.push(new am4charts.CategoryAxis());
+        dCatAxis.dataFields.category = "label";
+        dCatAxis.renderer.minGridDistance = 20;
+        dCatAxis.renderer.grid.template.disabled = true;
+        var dValueAxis = chartDow.yAxes.push(new am4charts.ValueAxis());
+        dValueAxis.min = 0;
+        var dSeries = chartDow.series.push(new am4charts.ColumnSeries());
+        dSeries.dataFields.categoryX = "label";
+        dSeries.dataFields.valueY = "value";
+        dSeries.columns.template.fill = am4core.color(SERIES_COLOR);
+        dSeries.columns.template.strokeOpacity = 0;
+        dSeries.columns.template.column.cornerRadiusTopLeft = 4;
+        dSeries.columns.template.column.cornerRadiusTopRight = 4;
+        dSeries.tooltipText = "{categoryX}: [bold]{valueY}[/] units";
+        chartDow.cursor = new am4charts.XYCursor();
+        chartDow.cursor.lineX.disabled = true;
+        chartDow.cursor.lineY.disabled = true;
+        styleAxes(chartDow);
+
+        // Top products (horizontal bars, most consumed on top)
+        var chartTop = am4core.create("chartTopProducts", am4charts.XYChart);
+        chartTop.data = topProductsData.map(function (p) { return { label: p.Label, value: p.Value }; }).reverse();
+        var tCatAxis = chartTop.yAxes.push(new am4charts.CategoryAxis());
+        tCatAxis.dataFields.category = "label";
+        tCatAxis.renderer.minGridDistance = 10;
+        tCatAxis.renderer.grid.template.disabled = true;
+        tCatAxis.renderer.labels.template.truncate = true;
+        tCatAxis.renderer.labels.template.maxWidth = 160;
+        var tValueAxis = chartTop.xAxes.push(new am4charts.ValueAxis());
+        tValueAxis.min = 0;
+        var tSeries = chartTop.series.push(new am4charts.ColumnSeries());
+        tSeries.dataFields.categoryY = "label";
+        tSeries.dataFields.valueX = "value";
+        tSeries.columns.template.fill = am4core.color(SERIES_COLOR);
+        tSeries.columns.template.strokeOpacity = 0;
+        tSeries.columns.template.column.cornerRadiusTopRight = 4;
+        tSeries.columns.template.column.cornerRadiusBottomRight = 4;
+        tSeries.tooltipText = "{categoryY}: [bold]{valueX}[/] units";
+        chartTop.cursor = new am4charts.XYCursor();
+        chartTop.cursor.lineX.disabled = true;
+        chartTop.cursor.lineY.disabled = true;
+        styleAxes(chartTop);
+    </script>
+}

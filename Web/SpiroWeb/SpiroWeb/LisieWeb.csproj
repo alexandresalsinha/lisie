@@ -428,6 +428,7 @@
     <Compile Include="Models\UserProductListStorePricesModel2.cs" />
     <Compile Include="Models\ProductsListHistoryModel.cs" />
     <Compile Include="Models\UserProductsListHistoryModel.cs" />
+    <Compile Include="Models\ConsumptionDashboardModels.cs" />
     <Compile Include="Objects\ProductSearchMatchResult.cs" />
     <Compile Include="Objects\ProductSearchStoreResults.cs" />
     <Compile Include="Models\SelfJungleMaestroPlantsViewModel.cs" />
@@ -811,6 +812,8 @@
     <Content Include="Views\UserProductsLists\Index.cshtml" />
     <Content Include="Views\UserProductsLists\TotalSavings.cshtml" />
     <Content Include="Views\UserProductsLists\TotalSavingsReports.cshtml" />
+    <Content Include="Views\UserProductsLists\ConsumptionDashboard.cshtml" />
+    <Content Include="Views\UserProductsLists\ConsumptionDetails.cshtml" />
     <Content Include="Views\Reports\Index.cshtml" />
     <Content Include="Views\Dashboard\Index.cshtml" />
     <Content Include="Views\UserProductsLists\All.cshtml" />
