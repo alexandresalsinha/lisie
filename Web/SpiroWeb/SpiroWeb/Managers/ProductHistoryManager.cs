@@ -8,6 +8,75 @@ namespace SpiroWeb.Managers
 {
     public static class ProductHistoryManager
     {
+        static public List<ProductStorePriceHistoryModel> GetPriceHistory(int productId)
+        {
+            using (SpiroStockManagementEntities db = new SpiroStockManagementEntities())
+            {
+                var _updates = (from u in db.ProductPricesUpdates
+                                where u.ProductId == productId && u.StoreId != null
+                                orderby u.CreateDate
+                                select new { StoreId = u.StoreId.Value, u.CreateDate, u.OldPrice, u.NewPrice }).ToList();
+
+                var _currentPrices = (from sp in db.StoreProducts
+                                      where sp.ProductId == productId && sp.Price != null
+                                      select new { sp.StoreId, Price = sp.Price.Value }).ToList();
+
+                var _storeNames = db.Stores.ToDictionary(s => s.Id, s => s.Name);
+
+                var _storeIds = _updates.Select(u => u.StoreId)
+                    .Union(_currentPrices.Select(c => c.StoreId))
+                    .Distinct()
+                    .OrderBy(id => id);
+
+                var _result = new List<ProductStorePriceHistoryModel>();
+                foreach (var _storeId in _storeIds)
+                {
+                    var _points = new List<ProductPriceHistoryPointModel>();
+                    var _storeUpdates = _updates.Where(u => u.StoreId == _storeId).ToList();
+
+                    if (_storeUpdates.Count > 0)
+                    {
+                        //starting point: the price before the first registered update
+                        _points.Add(new ProductPriceHistoryPointModel
+                        {
+                            Date = _storeUpdates[0].CreateDate,
+                            Price = Math.Round(_storeUpdates[0].OldPrice, 2)
+                        });
+                        foreach (var _update in _storeUpdates)
+                        {
+                            _points.Add(new ProductPriceHistoryPointModel
+                            {
+                                Date = _update.CreateDate,
+                                Price = Math.Round(_update.NewPrice, 2)
+                            });
+                        }
+                    }
+
+                    //ending point: the current price in the store
+                    var _current = _currentPrices.FirstOrDefault(c => c.StoreId == _storeId);
+                    if (_current != null)
+                    {
+                        _points.Add(new ProductPriceHistoryPointModel
+                        {
+                            Date = DateTime.Now,
+                            Price = Math.Round(_current.Price, 2)
+                        });
+                    }
+
+                    if (_points.Count > 0)
+                    {
+                        _result.Add(new ProductStorePriceHistoryModel
+                        {
+                            StoreId = _storeId,
+                            StoreName = _storeNames.ContainsKey(_storeId) ? _storeNames[_storeId] : "",
+                            Points = _points
+                        });
+                    }
+                }
+                return _result;
+            }
+        }
+
         static public List<ProductsListHistoryModel> GetOfMonthYear(int productId, int month, int year)
         {
             using (SpiroStockManagementEntities db = new SpiroStockManagementEntities())

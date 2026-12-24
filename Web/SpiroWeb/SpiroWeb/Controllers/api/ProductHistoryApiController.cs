@@ -28,6 +28,16 @@ namespace SpiroWeb.Controllers
         }
 
         [HttpGet]
+        public HttpResponseMessage GetPriceHistory(int productId)
+        {
+            List<ProductStorePriceHistoryModel> _priceHistory = Managers.ProductHistoryManager.GetPriceHistory(productId);
+            if (_priceHistory != null)
+                return Request.CreateResponse(HttpStatusCode.OK, _priceHistory);
+            else
+                return Request.CreateResponse(HttpStatusCode.NotFound);
+        }
+
+        [HttpGet]
         [HttpPost]
         public HttpResponseMessage Delete(int id, string userId)
         {
