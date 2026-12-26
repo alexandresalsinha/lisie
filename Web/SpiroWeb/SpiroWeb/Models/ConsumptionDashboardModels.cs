@@ -168,4 +168,11 @@ namespace SpiroWeb.Models
         // Consumption events of this product for this user (paginated, newest first)
         public IPagedList<ConsumptionEventRow> ConsumptionHistory { get; set; }
     }
+
+    // JSON shape of ConsumptionDetails for the mobile app: same data as the MVC view,
+    // but the history comes complete (newest first) instead of paginated
+    public class ProductConsumptionDetailApiModel : ProductConsumptionDetailViewModel
+    {
+        public List<ConsumptionEventRow> History { get; set; }
+    }
 }

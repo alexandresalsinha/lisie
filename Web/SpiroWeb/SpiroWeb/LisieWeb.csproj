@@ -287,6 +287,7 @@
     <Compile Include="Controllers\api\ProductsMatcherApiController.cs" />
     <Compile Include="Controllers\api\LisieHomeController.cs" />
     <Compile Include="Controllers\api\StoresController.cs" />
+    <Compile Include="Controllers\api\ConsumptionDetailsApiController.cs" />
     <Compile Include="Controllers\api\ProductHistoryApiController.cs" />
     <Compile Include="Controllers\api\UserHistoryApiController.cs" />
     <Compile Include="Controllers\api\RecipesApiController.cs" />
@@ -380,6 +381,7 @@
     <Compile Include="Managers\LisieHomeManager.cs" />
     <Compile Include="Managers\StoresManager.cs" />
     <Compile Include="Managers\StatisticsManager.cs" />
+    <Compile Include="Managers\ConsumptionDetailsManager.cs" />
     <Compile Include="Managers\ProductHistoryManager.cs" />
     <Compile Include="Managers\UserHistoryManager.cs" />
     <Compile Include="Managers\UserPermissionsManager.cs" />
